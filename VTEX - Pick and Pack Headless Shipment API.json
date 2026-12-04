@@ -1,0 +1,2658 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Pick and Pack Headless Shipment API",
+        "description": "The Pick and Pack Headless Shipment API allows stores that don't have Pick and Pack installed to create a Delivery or a Pickup for an OMS order. You can also list and read the carriers configured for the store, quote a carrier for an order, and act on behalf of a franchise child store.\r\n\r\nThe service type is defined by the OMS order: an order marked for store pickup creates a Pickup, and any other order creates a Delivery. Creating a service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n>⚠️ This API is only for stores without Pick and Pack installed. If Pick and Pack is installed on the store, every request returns `400` with the `TRP0031B` code. In this case, use the [Pick and Pack API](https://developers.vtex.com/docs/api-reference/pick-and-pack-api) instead.\r\n\r\n## Before you start\r\n\r\nTo use this API, you need:\r\n\r\n- An Admin user of the store, to create the API key.\r\n- The Tracking app set up for the store, with complete settings. Alternatively, send the `sender` data in each create request.\r\n- An OMS order to ship.\r\n\r\n## Authentication\r\n\r\n1. Sign in to the Admin as an Admin user and go to **Tracking settings > Integration > API Key**. This option is only displayed to Admin users of stores without Pick and Pack. Create the key and store it securely. Never expose it in a browser, a mobile app, or a public repository.\r\n2. Send the API key to the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint. The response contains a JSON Web Token (JWT).\r\n3. Send the JWT in the `Authorization` header of every request, with or without the `Bearer ` prefix.\r\n\r\nThe token expires after 15 minutes. When a request returns `401` with the `SHR0004B` code, generate a new token and send the request again.\r\n\r\n## Typical flow\r\n\r\n1. [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers) to find the `id` of the carrier you want to use for a Delivery.\r\n2. If the carrier is a broker (`isBroker` is `true`), [quote the carrier for the order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) and copy the `createFields` of the selected option.\r\n3. [Create the Delivery or Pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments). For a broker, send the copied `createFields` in `metaData`. For a Pickup, don't send `carrierId`.\r\n4. Store the `id` of the created shipment and retrieve it later with the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API.\r\n\r\n## Franchise accounts\r\n\r\nA franchise owner can use a single API key of the main account to act on behalf of a franchise child store, which is a white label seller account of the main account. To do so, send the child store account name in the `X-PNP-Account` header. These rules apply:\r\n\r\n- Only an `Admin` key of the main account can use the header.\r\n- The child store must be a VTEX account whose parent is the main account. Otherwise, the request returns `403` with the `TRP0049B` code.\r\n- The create request records the account that made the call.\r\n\r\nWithout the header, the request acts on behalf of the store that owns the key.\r\n\r\n## Errors and retries\r\n\r\nEach error response has a `code`, a `message`, and, in some cases, a `data` object. Always use `code` to handle errors, never `message`, because messages follow the `Accept-Language` header and may change. A `400` response without `code` means the request body doesn't match the request schema.\r\n\r\n- After a timeout or a `502` response with `TRP0044E`, send the same create request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n- After `TRP0032E`, `TRP0034E`, `TRP0043E`, `TRP0050E`, or a `429` response from the gateway, retry with exponential backoff.\r\n- Requests can take up to 30 seconds. Set your client timeout above that to avoid creating duplicate requests.\r\n- Don't retry `400`, `403`, or `404` responses without changing the request.\r\n\r\nThe platform doesn't publish rate limits. Keep a reasonable request rate and back off when you receive `429`.\r\n\r\n## Index\r\n\r\n### Shipments\r\n\r\n- ``POST`` [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments)\r\n\r\n### Carriers\r\n\r\n- ``GET`` [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers)\r\n- ``GET`` [Get carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers/-carrierId-)\r\n- ``POST`` [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates)\r\n\r\n## Common parameters\r\n\r\n| Parameter name | Description | Type |\r\n| - | - | - |\r\n| `Authorization` | JWT generated by the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint, with or without the `Bearer ` prefix. Expires after 15 minutes. | Authentication header. |\r\n| `X-PNP-Account` | Account name of a franchise child store to act on its behalf. Only an `Admin` key of the main account can use it. | Header. Optional. |\r\n| `Accept-Language` | Language of the error `message` text. Error codes don't change. | Header. Optional. |",
+        "contact": {},
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "https://api.pick-and-pack.com/prod/v1",
+            "description": "Server to access the Pick and Pack Headless Shipment API."
+        }
+    ],
+    "paths": {
+        "/shipments": {
+            "post": {
+                "tags": [
+                    "Shipments"
+                ],
+                "summary": "Create delivery or pickup",
+                "description": "Creates a Delivery or a Pickup for an OMS order of a store that doesn't have Pick and Pack installed. The OMS order defines the service type: an order with `deliveryChannel` set to `PICKUP_IN_STORE` creates a Pickup, and any other order creates a Delivery.\r\n\r\nYou can create a service for an order in any status, except canceled orders, which return `TRP0035B`. Creating the service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n## Delivery and Pickup requirements\r\n\r\n- **Delivery:** Send `carrierId`, obtained from [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers). If the carrier is a broker (`isBroker` is `true`), also send `metaData.carrier`, copied as is from the `createFields` of an option returned by [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates). If either field is missing, the request returns `400` with `TRP0003B` or `TRP0042B`.\r\n- **Pickup:** Don't send `carrierId`. The platform sets the carrier for a Pickup, so any `carrierId` in the body is ignored. If the order isn't marked for store pickup in the OMS and you omit `carrierId`, the request is handled as a Delivery and fails with `TRP0003B`.\r\n\r\n## Overriding derived fields\r\n\r\nThe platform builds the service from the OMS order and the store settings. You can override only the fields documented in the request body. Other fields aren't supported and may be ignored or rejected in a future version. The merge rules are:\r\n\r\n- Objects merge field by field. For example, sending `receiver.phone` keeps the derived `receiver.email`.\r\n- `packages` replaces the whole derived list. It isn't merged item by item.\r\n- An explicit `null` replaces the derived value.\r\n- A field you don't send keeps the derived value.\r\n\r\n## Timeouts and retries\r\n\r\nThis request can take up to 30 seconds, so set your client timeout above that. A timeout or a `502` response with `TRP0044E` means the result is unknown, so send the same request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n\r\n>ℹ️ The response body has the same format as the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API, which you can use to retrieve the shipment later.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-PNP-Account"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept-Language"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateShipmentRequest"
+                            },
+                            "examples": {
+                                "delivery": {
+                                    "summary": "Delivery with a direct carrier",
+                                    "value": {
+                                        "orderId": "v12345678-01",
+                                        "carrierId": "examplecarrier01",
+                                        "receiver": {
+                                            "phone": "+10000000000",
+                                            "email": "customer@example.com",
+                                            "deliveryWindow": {
+                                                "name": "Morning",
+                                                "initialDate": "2026-11-10T08:00:00.000Z",
+                                                "finalDate": "2026-11-10T12:00:00.000Z"
+                                            }
+                                        }
+                                    }
+                                },
+                                "brokerDelivery": {
+                                    "summary": "Delivery with a broker carrier",
+                                    "value": {
+                                        "orderId": "v12345678-01",
+                                        "carrierId": "examplebroker01",
+                                        "metaData": {
+                                            "carrier": {
+                                                "id": "examplesub01",
+                                                "name": "Example Sub Carrier",
+                                                "image": null,
+                                                "type": {
+                                                    "id": "examplesvc01",
+                                                    "name": "Standard"
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "pickup": {
+                                    "summary": "Pickup",
+                                    "value": {
+                                        "orderId": "v12345678-02"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created\r\n\r\nThe service was created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Shipment"
+                                },
+                                "example": {
+                                    "id": "examplestore-shipment-0001",
+                                    "orderId": "v12345678-01",
+                                    "carrierId": "examplecarrier01",
+                                    "serviceId": "ext-0001",
+                                    "carrierName": "Example Carrier",
+                                    "seller": "examplestore",
+                                    "status": "PENDING",
+                                    "agent": {
+                                        "id": "",
+                                        "name": "",
+                                        "vehicle": null
+                                    },
+                                    "trackingUrl": null,
+                                    "type": "PICKUP_DELIVERY",
+                                    "sender": {
+                                        "name": "Example Store",
+                                        "city": "Example City",
+                                        "state": "EX",
+                                        "country": "USA",
+                                        "pickupDate": "2026-11-09T12:00:00.000Z",
+                                        "zipCode": "00000"
+                                    },
+                                    "receiver": {
+                                        "name": "Example Customer",
+                                        "city": "Example City",
+                                        "state": "EX",
+                                        "country": "USA",
+                                        "deliveryDate": "2026-11-10T08:00:00.000Z",
+                                        "zipCode": "00001"
+                                    },
+                                    "labels": [],
+                                    "packages": []
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request\r\n\r\nThe request is not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "title": "Business rule error",
+                                            "description": "The order, the carrier, or the store settings don't allow the creation of the service.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. Possible values:\r\n- `TRP0002E`: The store has no carrier setup for this carrier.\r\n- `TRP0003B`: `carrierId` is missing or wasn't found for a Delivery. An order that isn't marked for store pickup and is sent without `carrierId` also returns this code.\r\n- `TRP0021B`: The carrier isn't active for the store.\r\n- `TRP0022B`: The carrier isn't active.\r\n- `TRP0031B`: Pick and Pack is installed on the store. Use the Pick and Pack API instead.\r\n- `TRP0035B`: The order is canceled.\r\n- `TRP0036B`: The order is a Pickup order sent to a route that doesn't accept it.\r\n- `TRP0037B`: The Tracking settings aren't complete, and the body has no `sender`.\r\n- `TRP0038B`: The order has no delivery address.\r\n- `TRP0041B`: The order has more than one address. Send the `receiver` address in the body.\r\n- `TRP0042B`: A broker carrier requires `metaData.carrier`.\r\n- `TRP0045B`: The order isn't a Pickup order.",
+                                                    "enum": [
+                                                        "TRP0002E",
+                                                        "TRP0003B",
+                                                        "TRP0021B",
+                                                        "TRP0022B",
+                                                        "TRP0031B",
+                                                        "TRP0035B",
+                                                        "TRP0036B",
+                                                        "TRP0037B",
+                                                        "TRP0038B",
+                                                        "TRP0041B",
+                                                        "TRP0042B",
+                                                        "TRP0045B"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "title": "Invalid create body",
+                                            "description": "One or more fields of the create body aren't valid. The `data.errors` array lists each invalid field.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0040B` value means the create body isn't valid.",
+                                                    "enum": [
+                                                        "TRP0040B"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "description": "Details about the invalid fields.",
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "errors"
+                                                    ],
+                                                    "properties": {
+                                                        "errors": {
+                                                            "type": "array",
+                                                            "description": "List of invalid fields.",
+                                                            "maxItems": 100,
+                                                            "items": {
+                                                                "type": "object",
+                                                                "description": "Invalid field.",
+                                                                "additionalProperties": false,
+                                                                "required": [
+                                                                    "path",
+                                                                    "message"
+                                                                ],
+                                                                "properties": {
+                                                                    "path": {
+                                                                        "type": "string",
+                                                                        "description": "Path of the invalid field in the request body, such as `receiver.email`."
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string",
+                                                                        "description": "Reason why the field isn't valid."
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Body doesn't match the request schema",
+                                        "value": {
+                                            "message": "Invalid request body"
+                                        }
+                                    },
+                                    "businessRuleError": {
+                                        "summary": "Missing carrier for a Delivery",
+                                        "value": {
+                                            "code": "TRP0003B",
+                                            "message": "The carrierId is required for a Delivery."
+                                        }
+                                    },
+                                    "invalidCreateBody": {
+                                        "summary": "Invalid create body",
+                                        "value": {
+                                            "code": "TRP0040B",
+                                            "message": "The create body is not valid.",
+                                            "data": {
+                                                "errors": [
+                                                    {
+                                                        "path": "receiver.email",
+                                                        "message": "Invalid email."
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized\r\n\r\nThe token or the account is not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AuthError"
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Missing token",
+                                        "value": {
+                                            "message": "Unauthorized"
+                                        }
+                                    },
+                                    "expiredToken": {
+                                        "summary": "Expired token",
+                                        "value": {
+                                            "code": "SHR0004B",
+                                            "message": "The token has expired."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. Possible values:\r\n- `TRP0029B`: The key isn't allowed to make this request.\r\n- `TRP0030B`: The `seller` in the body doesn't match the account of the key.\r\n- `TRP0049B`: The account can't act on behalf of the child store in `X-PNP-Account`.",
+                                            "enum": [
+                                                "TRP0029B",
+                                                "TRP0030B",
+                                                "TRP0049B"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0049B",
+                                    "message": "This account cannot act for the requested child store."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found\r\n\r\nThe order was not found in the OMS for this account.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. The `TRP0033B` value means the order wasn't found.",
+                                            "enum": [
+                                                "TRP0033B"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0033B",
+                                    "message": "The order was not found."
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict\r\n\r\nA service of the same type already exists for this order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. The `TRP0039B` value means a service of this type already exists for the order. Don't create it again and use `data.serviceId`.",
+                                            "enum": [
+                                                "TRP0039B"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "description": "Details about the existing service.",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "serviceId"
+                                            ],
+                                            "properties": {
+                                                "serviceId": {
+                                                    "type": "string",
+                                                    "description": "Identifier of the existing service."
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0039B",
+                                    "message": "A service of this type already exists for this order.",
+                                    "data": {
+                                        "serviceId": "examplestore-shipment-0001"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway\r\n\r\nThe tracking service or the OMS did not answer in a usable way.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Order read failure",
+                                            "description": "The order couldn't be read from the OMS. Retry with exponential backoff.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0034E` value means the order couldn't be read.",
+                                                    "enum": [
+                                                        "TRP0034E"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "title": "Tracking service failure",
+                                            "description": "The tracking service failed, and the result may be unknown. Send the same request again.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0044E` value means the tracking service failed.",
+                                                    "enum": [
+                                                        "TRP0044E"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                },
+                                                "data": {
+                                                    "description": "Details about the tracking service failure.",
+                                                    "oneOf": [
+                                                        {
+                                                            "title": "Upstream error",
+                                                            "description": "The tracking service returned an error.",
+                                                            "type": "object",
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "upstreamStatus",
+                                                                "upstreamCode"
+                                                            ],
+                                                            "properties": {
+                                                                "upstreamStatus": {
+                                                                    "type": "integer",
+                                                                    "description": "HTTP status code returned by the tracking service."
+                                                                },
+                                                                "upstreamCode": {
+                                                                    "type": "string",
+                                                                    "description": "Error code returned by the tracking service."
+                                                                }
+                                                            }
+                                                        },
+                                                        {
+                                                            "title": "Connection failure",
+                                                            "description": "The request to the tracking service didn't complete.",
+                                                            "type": "object",
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "reason"
+                                                            ],
+                                                            "properties": {
+                                                                "reason": {
+                                                                    "type": "string",
+                                                                    "description": "Reason of the failure. Possible values:\r\n- `timeout`: The tracking service didn't answer in time.\r\n- `network`: A network error occurred.\r\n- `token`: The token for the tracking service couldn't be obtained.",
+                                                                    "enum": [
+                                                                        "timeout",
+                                                                        "network",
+                                                                        "token"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        },
+                                                        {
+                                                            "title": "Service created",
+                                                            "description": "The tracking service created the service, but the response couldn't be built. A retry returns `409` with the same `serviceId`.",
+                                                            "type": "object",
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "serviceId"
+                                                            ],
+                                                            "properties": {
+                                                                "serviceId": {
+                                                                    "type": "string",
+                                                                    "description": "Identifier of the created service."
+                                                                }
+                                                            }
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "orderReadFailure": {
+                                        "summary": "Order couldn't be read",
+                                        "value": {
+                                            "code": "TRP0034E",
+                                            "message": "The order could not be read."
+                                        }
+                                    },
+                                    "trackingServiceTimeout": {
+                                        "summary": "Tracking service timeout",
+                                        "value": {
+                                            "code": "TRP0044E",
+                                            "message": "The tracking service failed.",
+                                            "data": {
+                                                "reason": "timeout"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable\r\n\r\nThe service is busy or a dependency is down.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. Retry with exponential backoff. Possible values:\r\n- `TRP0032E`: The platform couldn't check the store setup.\r\n- `TRP0043E`: There isn't enough time left to finish the request.\r\n- `TRP0050E`: The franchise check couldn't be finished.",
+                                            "enum": [
+                                                "TRP0032E",
+                                                "TRP0043E",
+                                                "TRP0050E"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0043E",
+                                    "message": "There is not enough time left to finish the request."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carriers": {
+            "get": {
+                "tags": [
+                    "Carriers"
+                ],
+                "summary": "List carriers",
+                "description": "Lists the active carriers configured for the store, sorted by name. Only carriers that can be used to [create a Delivery](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) are returned. An empty array means that the store has no usable carrier.\r\n\r\nUse the `id` of a carrier as the `carrierId` of a Delivery. If the carrier is a broker (`isBroker` is `true`), [quote the carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) before creating the Delivery.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-PNP-Account"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept-Language"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "description": "List of carriers of the store.",
+                                    "maxItems": 100,
+                                    "items": {
+                                        "type": "object",
+                                        "description": "Carrier configured for the store.",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "id",
+                                            "name",
+                                            "logo",
+                                            "isBroker",
+                                            "serviceTypes",
+                                            "paymentMethods",
+                                            "storeDefaults",
+                                            "quotable",
+                                            "countries",
+                                            "allocationTime",
+                                            "cancelable"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "description": "Carrier identifier. Use it as the `carrierId` of a Delivery."
+                                            },
+                                            "name": {
+                                                "type": "string",
+                                                "description": "Carrier name."
+                                            },
+                                            "logo": {
+                                                "type": "string",
+                                                "nullable": true,
+                                                "description": "Carrier logo. It can be a large value, so check its size before storing or displaying it."
+                                            },
+                                            "isBroker": {
+                                                "type": "boolean",
+                                                "description": "Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery."
+                                            },
+                                            "serviceTypes": {
+                                                "type": "array",
+                                                "description": "Service types supported by the carrier, such as `NATIONAL`.",
+                                                "maxItems": 100,
+                                                "items": {
+                                                    "type": "string",
+                                                    "description": "Service type."
+                                                }
+                                            },
+                                            "paymentMethods": {
+                                                "type": "array",
+                                                "description": "Payment methods supported by the carrier, such as `CREDIT`.",
+                                                "maxItems": 100,
+                                                "items": {
+                                                    "type": "string",
+                                                    "description": "Payment method."
+                                                }
+                                            },
+                                            "storeDefaults": {
+                                                "type": "array",
+                                                "description": "Default service type and payment method combinations configured by the store for this carrier.",
+                                                "maxItems": 100,
+                                                "items": {
+                                                    "type": "object",
+                                                    "description": "Default combination of service type and payment method.",
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "serviceType",
+                                                        "paymentMethod"
+                                                    ],
+                                                    "properties": {
+                                                        "serviceType": {
+                                                            "type": "string",
+                                                            "description": "Default service type."
+                                                        },
+                                                        "paymentMethod": {
+                                                            "type": "string",
+                                                            "nullable": true,
+                                                            "description": "Default payment method."
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            "quotable": {
+                                                "type": "boolean",
+                                                "description": "Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`."
+                                            },
+                                            "countries": {
+                                                "type": "array",
+                                                "description": "Countries served by the carrier, such as `USA`.",
+                                                "maxItems": 100,
+                                                "items": {
+                                                    "type": "string",
+                                                    "description": "Country code."
+                                                }
+                                            },
+                                            "allocationTime": {
+                                                "type": "number",
+                                                "nullable": true,
+                                                "description": "Allocation time configured for the carrier."
+                                            },
+                                            "cancelable": {
+                                                "type": "boolean",
+                                                "nullable": true,
+                                                "description": "Indicates whether services of this carrier can be canceled."
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": [
+                                    {
+                                        "id": "examplecarrier01",
+                                        "name": "Example Carrier",
+                                        "logo": null,
+                                        "isBroker": false,
+                                        "serviceTypes": [
+                                            "NATIONAL"
+                                        ],
+                                        "paymentMethods": [
+                                            "CREDIT"
+                                        ],
+                                        "storeDefaults": [
+                                            {
+                                                "serviceType": "NATIONAL",
+                                                "paymentMethod": "CREDIT"
+                                            }
+                                        ],
+                                        "quotable": false,
+                                        "countries": [
+                                            "USA"
+                                        ],
+                                        "allocationTime": 45,
+                                        "cancelable": true
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request\r\n\r\nPick and Pack is installed on the store.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PickAndPackInstalledError"
+                                },
+                                "example": {
+                                    "code": "TRP0031B",
+                                    "message": "Pick and Pack is installed on this store. Use the Pick and Pack API instead."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized\r\n\r\nThe token or the account is not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AuthError"
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Missing token",
+                                        "value": {
+                                            "message": "Unauthorized"
+                                        }
+                                    },
+                                    "expiredToken": {
+                                        "summary": "Expired token",
+                                        "value": {
+                                            "code": "SHR0004B",
+                                            "message": "The token has expired."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenError"
+                                },
+                                "example": {
+                                    "code": "TRP0029B",
+                                    "message": "This key is not allowed to make this request."
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable\r\n\r\nA dependency is down or busy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DependencyUnavailableError"
+                                },
+                                "example": {
+                                    "code": "TRP0032E",
+                                    "message": "The store setup could not be checked."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carriers/{carrierId}": {
+            "get": {
+                "tags": [
+                    "Carriers"
+                ],
+                "summary": "Get carrier",
+                "description": "Returns a carrier configured for the store. A carrier that isn't configured, isn't active, or can't be used by the store returns `404` with `TRP0046B`.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/carrierId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-PNP-Account"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept-Language"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Carrier"
+                                },
+                                "example": {
+                                    "id": "examplecarrier01",
+                                    "name": "Example Carrier",
+                                    "logo": null,
+                                    "isBroker": false,
+                                    "serviceTypes": [
+                                        "NATIONAL"
+                                    ],
+                                    "paymentMethods": [
+                                        "CREDIT"
+                                    ],
+                                    "storeDefaults": [
+                                        {
+                                            "serviceType": "NATIONAL",
+                                            "paymentMethod": "CREDIT"
+                                        }
+                                    ],
+                                    "quotable": false,
+                                    "countries": [
+                                        "USA"
+                                    ],
+                                    "allocationTime": 45,
+                                    "cancelable": true
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request\r\n\r\nPick and Pack is installed on the store.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PickAndPackInstalledError"
+                                },
+                                "example": {
+                                    "code": "TRP0031B",
+                                    "message": "Pick and Pack is installed on this store. Use the Pick and Pack API instead."
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized\r\n\r\nThe token or the account is not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AuthError"
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Missing token",
+                                        "value": {
+                                            "message": "Unauthorized"
+                                        }
+                                    },
+                                    "expiredToken": {
+                                        "summary": "Expired token",
+                                        "value": {
+                                            "code": "SHR0004B",
+                                            "message": "The token has expired."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ForbiddenError"
+                                },
+                                "example": {
+                                    "code": "TRP0029B",
+                                    "message": "This key is not allowed to make this request."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found\r\n\r\nThe carrier is not available for this store.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CarrierNotFoundError"
+                                },
+                                "example": {
+                                    "code": "TRP0046B",
+                                    "message": "The carrier is not available for this store."
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable\r\n\r\nA dependency is down or busy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DependencyUnavailableError"
+                                },
+                                "example": {
+                                    "code": "TRP0050E",
+                                    "message": "The franchise check could not be finished."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/carriers/{carrierId}/rates": {
+            "post": {
+                "tags": [
+                    "Carriers"
+                ],
+                "summary": "Quote carrier for order",
+                "description": "Requests the rates of a carrier for an OMS order. Send `orderId` in the body and don't send `carrierId`, because the carrier comes from the path.\r\n\r\nEach option in the response has a `createFields` object:\r\n\r\n- **Broker carrier:** `createFields` contains `metaData.carrier`. Copy it as is, without editing, into the `metaData` of the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request.\r\n- **Direct carrier:** `createFields` can contain `carrierServiceType` when the rated service matches a service type of the carrier. A direct carrier doesn't require a quote to create a Delivery.\r\n\r\nPickup orders return `400` with `TRP0036B`. To create a Pickup, use the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) endpoint without `carrierId`.\r\n\r\n## Carrier errors\r\n\r\nA carrier `4xx` error other than `401` and `403` is returned with the same status code and only the carrier `code`, `message`, and `type`. A carrier `401`, `403`, or `5xx` error, a timeout, a network error, or a token failure returns `502` with `TRP0048E`.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/carrierId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-PNP-Account"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept-Language"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuoteRequest"
+                            },
+                            "example": {
+                                "orderId": "v12345678-01"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QuoteResponse"
+                                },
+                                "example": {
+                                    "carrierId": "examplebroker01",
+                                    "isBroker": true,
+                                    "quotedAt": "2026-11-09T12:00:00.000Z",
+                                    "options": [
+                                        {
+                                            "carrier": {
+                                                "id": "examplesub01",
+                                                "name": "Example Sub Carrier",
+                                                "image": null
+                                            },
+                                            "service": {
+                                                "id": "examplesvc01",
+                                                "name": "Standard",
+                                                "description": null
+                                            },
+                                            "price": {
+                                                "currency": "USD",
+                                                "value": 9.5
+                                            },
+                                            "insurancePrice": null,
+                                            "transitTime": 2,
+                                            "shippingEstimatedDate": "2026-11-11T18:00:00.000Z",
+                                            "createFields": {
+                                                "metaData": {
+                                                    "carrier": {
+                                                        "id": "examplesub01",
+                                                        "name": "Example Sub Carrier",
+                                                        "image": null,
+                                                        "type": {
+                                                            "id": "examplesvc01",
+                                                            "name": "Standard"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request\r\n\r\nThe order or the carrier cannot be quoted.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "title": "Business rule error",
+                                            "description": "The order, the carrier, or the store settings don't allow the quote.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. Possible values:\r\n- `TRP0031B`: Pick and Pack is installed on the store. Use the Pick and Pack API instead.\r\n- `TRP0035B`: The order is canceled.\r\n- `TRP0036B`: The order is a Pickup order. Create the Pickup without `carrierId` instead.\r\n- `TRP0037B`: The Tracking settings aren't complete.\r\n- `TRP0038B`: The order has no delivery address.\r\n- `TRP0041B`: The order has more than one address.\r\n- `TRP0047B`: The carrier has no rate endpoint for this store. Create the Delivery without a quote.",
+                                                    "enum": [
+                                                        "TRP0031B",
+                                                        "TRP0035B",
+                                                        "TRP0036B",
+                                                        "TRP0037B",
+                                                        "TRP0038B",
+                                                        "TRP0041B",
+                                                        "TRP0047B"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Body doesn't match the request schema",
+                                        "value": {
+                                            "message": "Invalid request body"
+                                        }
+                                    },
+                                    "pickupOrder": {
+                                        "summary": "Pickup order",
+                                        "value": {
+                                            "code": "TRP0036B",
+                                            "message": "Pickup orders cannot be quoted."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized\r\n\r\nThe token or the account is not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/GatewayError"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AuthError"
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "gatewayError": {
+                                        "summary": "Missing token",
+                                        "value": {
+                                            "message": "Unauthorized"
+                                        }
+                                    },
+                                    "expiredToken": {
+                                        "summary": "Expired token",
+                                        "value": {
+                                            "code": "SHR0004B",
+                                            "message": "The token has expired."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. Possible values:\r\n- `TRP0029B`: The key isn't allowed to make this request.\r\n- `TRP0030B`: The seller doesn't match the account of the key.\r\n- `TRP0049B`: The account can't act on behalf of the child store in `X-PNP-Account`.",
+                                            "enum": [
+                                                "TRP0029B",
+                                                "TRP0030B",
+                                                "TRP0049B"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0030B",
+                                    "message": "The seller does not match the account of the key."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found\r\n\r\nThe order or the carrier was not found for this store.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Order not found",
+                                            "description": "The order wasn't found in the OMS for this account.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0033B` value means the order wasn't found.",
+                                                    "enum": [
+                                                        "TRP0033B"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/CarrierNotFoundError"
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "orderNotFound": {
+                                        "summary": "Order not found",
+                                        "value": {
+                                            "code": "TRP0033B",
+                                            "message": "The order was not found."
+                                        }
+                                    },
+                                    "carrierNotFound": {
+                                        "summary": "Carrier not available",
+                                        "value": {
+                                            "code": "TRP0046B",
+                                            "message": "The carrier is not available for this store."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway\r\n\r\nThe carrier rates or the order could not be retrieved.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Order read failure",
+                                            "description": "The order couldn't be read from the OMS. Retry with exponential backoff.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0034E` value means the order couldn't be read.",
+                                                    "enum": [
+                                                        "TRP0034E"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "title": "Carrier rates failure",
+                                            "description": "The carrier rates couldn't be retrieved. Retry with exponential backoff. If the error persists, contact support with the time of the request.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "code",
+                                                "message",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "description": "Error code. The `TRP0048E` value means the carrier rates couldn't be retrieved.",
+                                                    "enum": [
+                                                        "TRP0048E"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "description": "Error message in the language defined by the `Accept-Language` header."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Error type."
+                                                },
+                                                "data": {
+                                                    "description": "Details about the carrier failure.",
+                                                    "oneOf": [
+                                                        {
+                                                            "title": "Upstream error",
+                                                            "description": "The carrier returned an error.",
+                                                            "type": "object",
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "upstreamStatus"
+                                                            ],
+                                                            "properties": {
+                                                                "upstreamStatus": {
+                                                                    "type": "integer",
+                                                                    "description": "HTTP status code returned by the carrier."
+                                                                },
+                                                                "upstreamCode": {
+                                                                    "type": "string",
+                                                                    "description": "Error code returned by the carrier."
+                                                                }
+                                                            }
+                                                        },
+                                                        {
+                                                            "title": "Connection failure",
+                                                            "description": "The request to the carrier didn't complete.",
+                                                            "type": "object",
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "reason"
+                                                            ],
+                                                            "properties": {
+                                                                "reason": {
+                                                                    "type": "string",
+                                                                    "description": "Reason of the failure. Possible values:\r\n- `timeout`: The carrier didn't answer in time.\r\n- `network`: A network error occurred.\r\n- `token`: The token for the carrier couldn't be obtained.",
+                                                                    "enum": [
+                                                                        "timeout",
+                                                                        "network",
+                                                                        "token"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "examples": {
+                                    "orderReadFailure": {
+                                        "summary": "Order couldn't be read",
+                                        "value": {
+                                            "code": "TRP0034E",
+                                            "message": "The order could not be read."
+                                        }
+                                    },
+                                    "carrierError": {
+                                        "summary": "Carrier returned an error",
+                                        "value": {
+                                            "code": "TRP0048E",
+                                            "message": "The carrier rates could not be retrieved.",
+                                            "data": {
+                                                "upstreamStatus": 500
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable\r\n\r\nThe service is busy or a dependency is down.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "description": "Error code. Retry with exponential backoff. Possible values:\r\n- `TRP0032E`: The platform couldn't check the store setup.\r\n- `TRP0043E`: There isn't enough time left to finish the request.\r\n- `TRP0050E`: The franchise check couldn't be finished.",
+                                            "enum": [
+                                                "TRP0032E",
+                                                "TRP0043E",
+                                                "TRP0050E"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message in the language defined by the `Accept-Language` header."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "description": "Error type."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "code": "TRP0032E",
+                                    "message": "The store setup could not be checked."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "Authorization": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+                "description": "JWT generated by the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint from an API key created in **Tracking settings > Integration > API Key**. It can be sent with or without the `Bearer ` prefix and expires after 15 minutes."
+            }
+        },
+        "parameters": {
+            "Content-Type": {
+                "name": "Content-Type",
+                "in": "header",
+                "description": "Type of the content being sent.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "application/json"
+                }
+            },
+            "Accept": {
+                "name": "Accept",
+                "in": "header",
+                "description": "HTTP Client Negotiation _Accept_ Header. Indicates the types of responses the client can understand.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "application/json"
+                }
+            },
+            "X-PNP-Account": {
+                "name": "X-PNP-Account",
+                "in": "header",
+                "description": "Account name of a franchise child store, to act on its behalf. Only an `Admin` key of the main account can use this header, and only for a VTEX child store whose parent is that account. Without this header, the request acts on behalf of the store that owns the key.",
+                "required": false,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "examplechild"
+                }
+            },
+            "Accept-Language": {
+                "name": "Accept-Language",
+                "in": "header",
+                "description": "Language of the error `message` text. Error codes don't change.",
+                "required": false,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "en"
+                }
+            },
+            "carrierId": {
+                "name": "carrierId",
+                "in": "path",
+                "description": "Identifier of a carrier configured for the store, obtained from the `id` field in the [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers) response.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "examplecarrier01"
+                }
+            }
+        },
+        "schemas": {
+            "GatewayError": {
+                "title": "Gateway error",
+                "description": "Error returned by the API gateway, without `code`. A `400` gateway error means the request body doesn't match the request schema.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Error message returned by the API gateway."
+                    }
+                }
+            },
+            "AuthError": {
+                "title": "Authentication error",
+                "description": "The token or the account isn't valid. Generate a new token and send the request again.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Authentication error code. `SHR0004B` means the token has expired. The other codes mean the token or the account isn't valid. If the error persists after generating a new token, check the account and its access.",
+                        "enum": [
+                            "SHR0001B",
+                            "SHR0002B",
+                            "SHR0003B",
+                            "SHR0004B",
+                            "SHR0005B",
+                            "SHR0006B",
+                            "SHR0007B",
+                            "SHR0008B"
+                        ]
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Error message."
+                    }
+                }
+            },
+            "PickAndPackInstalledError": {
+                "description": "Pick and Pack is installed on the store. Use the Pick and Pack API instead.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Error code. The `TRP0031B` value means Pick and Pack is installed on the store.",
+                        "enum": [
+                            "TRP0031B"
+                        ]
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Error message in the language defined by the `Accept-Language` header."
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Error type."
+                    }
+                }
+            },
+            "ForbiddenError": {
+                "description": "The key or the account can't perform this request.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Error code. Possible values:\r\n- `TRP0029B`: The key isn't allowed to make this request.\r\n- `TRP0049B`: The account can't act on behalf of the child store in `X-PNP-Account`.",
+                        "enum": [
+                            "TRP0029B",
+                            "TRP0049B"
+                        ]
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Error message in the language defined by the `Accept-Language` header."
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Error type."
+                    }
+                }
+            },
+            "CarrierNotFoundError": {
+                "title": "Carrier not found",
+                "description": "The carrier isn't configured, isn't active, or can't be used by the store.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Error code. The `TRP0046B` value means the carrier isn't available for this store.",
+                        "enum": [
+                            "TRP0046B"
+                        ]
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Error message in the language defined by the `Accept-Language` header."
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Error type."
+                    }
+                }
+            },
+            "DependencyUnavailableError": {
+                "description": "A dependency is down or busy. Retry with exponential backoff.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Error code. Possible values:\r\n- `TRP0032E`: The platform couldn't check the store setup.\r\n- `TRP0050E`: The franchise check couldn't be finished.",
+                        "enum": [
+                            "TRP0032E",
+                            "TRP0050E"
+                        ]
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Error message in the language defined by the `Accept-Language` header."
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Error type."
+                    }
+                }
+            },
+            "CreateShipmentRequest": {
+                "type": "object",
+                "description": "Create request. Only the fields listed here are supported. Other fields may be ignored or rejected in a future version.",
+                "required": [
+                    "orderId"
+                ],
+                "properties": {
+                    "orderId": {
+                        "type": "string",
+                        "description": "OMS order identifier. It must contain only letters, numbers, and hyphens.",
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9-]+$"
+                    },
+                    "carrierId": {
+                        "type": "string",
+                        "description": "Identifier of the carrier, obtained from the [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers) response. Required for a Delivery and ignored for a Pickup.",
+                        "minLength": 1
+                    },
+                    "metaData": {
+                        "type": "object",
+                        "description": "Broker selection. Required when the carrier is a broker. Copy here, as is, the `createFields.metaData` of an option returned by [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates).",
+                        "properties": {
+                            "carrier": {
+                                "type": "object",
+                                "description": "Broker sub carrier selected in the quote.",
+                                "required": [
+                                    "id",
+                                    "name"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string",
+                                        "description": "Identifier of the sub carrier."
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Name of the sub carrier."
+                                    },
+                                    "image": {
+                                        "type": "object",
+                                        "nullable": true,
+                                        "description": "Image of the sub carrier, as returned by the quote."
+                                    },
+                                    "type": {
+                                        "type": "object",
+                                        "description": "Rated service selected in the quote."
+                                    },
+                                    "metaData": {
+                                        "description": "Additional broker data returned by the quote. It can be a string, an object, an array, or `null`."
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "receiver": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Overrides for the customer data derived from the OMS order. Objects merge field by field, and an explicit `null` replaces the derived value.",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Customer name.",
+                                "minLength": 1
+                            },
+                            "phone": {
+                                "type": "string",
+                                "description": "Customer phone number."
+                            },
+                            "email": {
+                                "type": "string",
+                                "description": "Customer email address."
+                            },
+                            "address": {
+                                "type": "string",
+                                "description": "Street of the delivery address."
+                            },
+                            "number": {
+                                "type": "string",
+                                "description": "Number of the delivery address."
+                            },
+                            "addressComplement": {
+                                "type": "string",
+                                "description": "Complement of the delivery address."
+                            },
+                            "reference": {
+                                "type": "string",
+                                "description": "Reference point of the delivery address."
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "City of the delivery address."
+                            },
+                            "state": {
+                                "type": "string",
+                                "description": "State of the delivery address."
+                            },
+                            "country": {
+                                "type": "string",
+                                "description": "Country of the delivery address.",
+                                "minLength": 1
+                            },
+                            "location": {
+                                "type": "object",
+                                "description": "Coordinates of the delivery address.",
+                                "required": [
+                                    "latitude",
+                                    "longitude"
+                                ],
+                                "properties": {
+                                    "latitude": {
+                                        "type": "number",
+                                        "description": "Latitude of the delivery address."
+                                    },
+                                    "longitude": {
+                                        "type": "number",
+                                        "description": "Longitude of the delivery address."
+                                    }
+                                }
+                            },
+                            "deliveryDate": {
+                                "type": "string",
+                                "description": "Delivery date.",
+                                "minLength": 1
+                            },
+                            "deliveryWindow": {
+                                "type": "object",
+                                "nullable": true,
+                                "description": "Delivery window.",
+                                "required": [
+                                    "initialDate",
+                                    "finalDate"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Name of the delivery window."
+                                    },
+                                    "initialDate": {
+                                        "type": "string",
+                                        "description": "Start date and time of the delivery window.",
+                                        "minLength": 1
+                                    },
+                                    "finalDate": {
+                                        "type": "string",
+                                        "description": "End date and time of the delivery window.",
+                                        "minLength": 1
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "sender": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Overrides for the store data. Only `pickupDate` can be set.",
+                        "properties": {
+                            "pickupDate": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "Date and time when the store hands over the order to the carrier."
+                            }
+                        }
+                    },
+                    "shippingEstimatedDate": {
+                        "type": "string",
+                        "description": "Estimated shipping date. Overrides the derived value."
+                    },
+                    "packages": {
+                        "type": "array",
+                        "nullable": true,
+                        "description": "Packages of the shipment. Replaces the whole list of packages derived from the order.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "description": "Package.",
+                            "required": [
+                                "id",
+                                "orderId",
+                                "items",
+                                "categories"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "Package identifier.",
+                                    "minLength": 1
+                                },
+                                "orderId": {
+                                    "type": "string",
+                                    "description": "OMS order identifier of the package.",
+                                    "minLength": 1
+                                },
+                                "envelope": {
+                                    "type": "string",
+                                    "description": "Envelope of the package."
+                                },
+                                "dimensions": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "Package dimensions.",
+                                    "properties": {
+                                        "width": {
+                                            "type": "string",
+                                            "description": "Package width."
+                                        },
+                                        "height": {
+                                            "type": "string",
+                                            "description": "Package height."
+                                        },
+                                        "length": {
+                                            "type": "string",
+                                            "description": "Package length."
+                                        }
+                                    }
+                                },
+                                "weight": {
+                                    "type": "string",
+                                    "description": "Package weight."
+                                },
+                                "totalValue": {
+                                    "type": "number",
+                                    "description": "Total value of the package."
+                                },
+                                "items": {
+                                    "type": "array",
+                                    "description": "Items in the package.",
+                                    "maxItems": 100,
+                                    "items": {
+                                        "type": "object",
+                                        "description": "Item in the package.",
+                                        "required": [
+                                            "id",
+                                            "name",
+                                            "ean",
+                                            "price",
+                                            "quantity"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "string",
+                                                "description": "Item identifier.",
+                                                "minLength": 1
+                                            },
+                                            "name": {
+                                                "type": "string",
+                                                "description": "Item name.",
+                                                "minLength": 1
+                                            },
+                                            "ean": {
+                                                "type": "string",
+                                                "description": "Item EAN code."
+                                            },
+                                            "refId": {
+                                                "type": "string",
+                                                "description": "Item reference code."
+                                            },
+                                            "image": {
+                                                "type": "string",
+                                                "description": "Item image."
+                                            },
+                                            "type": {
+                                                "type": "string",
+                                                "description": "Item type."
+                                            },
+                                            "price": {
+                                                "type": "number",
+                                                "description": "Item price."
+                                            },
+                                            "weight": {
+                                                "type": "string",
+                                                "description": "Item weight."
+                                            },
+                                            "quantity": {
+                                                "type": "number",
+                                                "description": "Item quantity."
+                                            }
+                                        }
+                                    }
+                                },
+                                "description": {
+                                    "type": "string",
+                                    "description": "Package description."
+                                },
+                                "categories": {
+                                    "type": "array",
+                                    "description": "Categories of the package.",
+                                    "maxItems": 100,
+                                    "items": {
+                                        "type": "string",
+                                        "description": "Category."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "QuoteRequest": {
+                "type": "object",
+                "description": "Quote request. Don't send `carrierId` in the body, because the carrier comes from the path.",
+                "required": [
+                    "orderId"
+                ],
+                "not": {
+                    "required": [
+                        "carrierId"
+                    ]
+                },
+                "properties": {
+                    "orderId": {
+                        "type": "string",
+                        "description": "OMS order identifier. It must contain only letters, numbers, and hyphens.",
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9-]+$"
+                    }
+                }
+            },
+            "Carrier": {
+                "type": "object",
+                "description": "Carrier configured for the store.",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "name",
+                    "logo",
+                    "isBroker",
+                    "serviceTypes",
+                    "paymentMethods",
+                    "storeDefaults",
+                    "quotable",
+                    "countries",
+                    "allocationTime",
+                    "cancelable"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Carrier identifier. Use it as the `carrierId` of a Delivery."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Carrier name."
+                    },
+                    "logo": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Carrier logo. It can be a large value, so check its size before storing or displaying it."
+                    },
+                    "isBroker": {
+                        "type": "boolean",
+                        "description": "Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery."
+                    },
+                    "serviceTypes": {
+                        "type": "array",
+                        "description": "Service types supported by the carrier, such as `NATIONAL`.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "string",
+                            "description": "Service type."
+                        }
+                    },
+                    "paymentMethods": {
+                        "type": "array",
+                        "description": "Payment methods supported by the carrier, such as `CREDIT`.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "string",
+                            "description": "Payment method."
+                        }
+                    },
+                    "storeDefaults": {
+                        "type": "array",
+                        "description": "Default service type and payment method combinations configured by the store for this carrier.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "description": "Default combination of service type and payment method.",
+                            "additionalProperties": false,
+                            "required": [
+                                "serviceType",
+                                "paymentMethod"
+                            ],
+                            "properties": {
+                                "serviceType": {
+                                    "type": "string",
+                                    "description": "Default service type."
+                                },
+                                "paymentMethod": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "Default payment method."
+                                }
+                            }
+                        }
+                    },
+                    "quotable": {
+                        "type": "boolean",
+                        "description": "Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`."
+                    },
+                    "countries": {
+                        "type": "array",
+                        "description": "Countries served by the carrier, such as `USA`.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "string",
+                            "description": "Country code."
+                        }
+                    },
+                    "allocationTime": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Allocation time configured for the carrier."
+                    },
+                    "cancelable": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "description": "Indicates whether services of this carrier can be canceled."
+                    }
+                }
+            },
+            "QuoteResponse": {
+                "type": "object",
+                "description": "Quote of a carrier for an order.",
+                "additionalProperties": false,
+                "required": [
+                    "carrierId",
+                    "isBroker",
+                    "quotedAt",
+                    "options"
+                ],
+                "properties": {
+                    "carrierId": {
+                        "type": "string",
+                        "description": "Identifier of the quoted carrier."
+                    },
+                    "isBroker": {
+                        "type": "boolean",
+                        "description": "Indicates whether the quoted carrier is a broker."
+                    },
+                    "quotedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Date and time of the quote."
+                    },
+                    "options": {
+                        "type": "array",
+                        "description": "Shipping options returned by the carrier.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "description": "Shipping option.",
+                            "additionalProperties": false,
+                            "required": [
+                                "carrier",
+                                "service",
+                                "price",
+                                "insurancePrice",
+                                "transitTime",
+                                "shippingEstimatedDate",
+                                "createFields"
+                            ],
+                            "properties": {
+                                "carrier": {
+                                    "type": "object",
+                                    "description": "Carrier of the option. For a broker, this is the sub carrier.",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "image"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "description": "Carrier identifier."
+                                        },
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Carrier name."
+                                        },
+                                        "image": {
+                                            "type": "object",
+                                            "nullable": true,
+                                            "description": "Carrier image.",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "content",
+                                                "type"
+                                            ],
+                                            "properties": {
+                                                "content": {
+                                                    "type": "string",
+                                                    "description": "Image content, as a Base64 string or a URL, according to `type`."
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "description": "Format of the image content.",
+                                                    "enum": [
+                                                        "BASE64",
+                                                        "URL"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "service": {
+                                    "type": "object",
+                                    "description": "Rated service.",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "description"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "description": "Service identifier."
+                                        },
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Service name."
+                                        },
+                                        "description": {
+                                            "type": "string",
+                                            "nullable": true,
+                                            "description": "Service description."
+                                        }
+                                    }
+                                },
+                                "price": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "Shipping price.",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "currency",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "currency": {
+                                            "type": "string",
+                                            "description": "Currency code, such as `USD`."
+                                        },
+                                        "value": {
+                                            "type": "number",
+                                            "description": "Price value."
+                                        }
+                                    }
+                                },
+                                "insurancePrice": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "Insurance price.",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "currency",
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "currency": {
+                                            "type": "string",
+                                            "description": "Currency code, such as `USD`."
+                                        },
+                                        "value": {
+                                            "type": "number",
+                                            "description": "Price value."
+                                        }
+                                    }
+                                },
+                                "transitTime": {
+                                    "type": "number",
+                                    "nullable": true,
+                                    "description": "Transit time estimated by the carrier."
+                                },
+                                "shippingEstimatedDate": {
+                                    "type": "string",
+                                    "nullable": true,
+                                    "description": "Estimated shipping date."
+                                },
+                                "createFields": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "Fields to copy into the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request. It's empty when there is no match.",
+                                    "oneOf": [
+                                        {
+                                            "title": "Broker selection",
+                                            "description": "Returned for a broker carrier. Copy `metaData` as is into the create request.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "metaData"
+                                            ],
+                                            "properties": {
+                                                "metaData": {
+                                                    "type": "object",
+                                                    "description": "Broker metadata to copy into the `metaData` of the create request.",
+                                                    "required": [
+                                                        "carrier"
+                                                    ],
+                                                    "properties": {
+                                                        "carrier": {
+                                                            "type": "object",
+                                                            "description": "Opaque broker selection. Copy it as is."
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "title": "Direct carrier service type",
+                                            "description": "Returned for a direct carrier when the rated service matches a service type of the carrier.",
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "carrierServiceType"
+                                            ],
+                                            "properties": {
+                                                "carrierServiceType": {
+                                                    "type": "string",
+                                                    "description": "Service type of the carrier to copy into the create request."
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "title": "No match",
+                                            "description": "Empty object returned when there is no match.",
+                                            "type": "object",
+                                            "maxProperties": 0
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "Shipment": {
+                "type": "object",
+                "description": "Shipment created for the order.",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "orderId",
+                    "carrierId",
+                    "status",
+                    "type",
+                    "sender",
+                    "receiver",
+                    "agent",
+                    "labels",
+                    "packages"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Shipment identifier."
+                    },
+                    "orderId": {
+                        "type": "string",
+                        "description": "OMS order identifier."
+                    },
+                    "carrierId": {
+                        "type": "string",
+                        "description": "Carrier identifier."
+                    },
+                    "serviceId": {
+                        "type": "string",
+                        "description": "Identifier of the service in the tracking service."
+                    },
+                    "carrierName": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Carrier name."
+                    },
+                    "seller": {
+                        "type": "string",
+                        "description": "Account name of the store that owns the shipment."
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "Shipment status, such as `PENDING`."
+                    },
+                    "agent": {
+                        "type": "object",
+                        "description": "Delivery agent assigned to the shipment. The fields are empty when no agent is assigned.",
+                        "additionalProperties": false,
+                        "required": [
+                            "id",
+                            "name",
+                            "vehicle"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "description": "Agent identifier."
+                            },
+                            "name": {
+                                "type": "string",
+                                "description": "Agent name."
+                            },
+                            "vehicle": {
+                                "type": "object",
+                                "nullable": true,
+                                "description": "Agent vehicle."
+                            }
+                        }
+                    },
+                    "trackingUrl": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Tracking URL of the shipment."
+                    },
+                    "totalDistanceTraveled": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Total distance traveled by the agent."
+                    },
+                    "rating": {
+                        "description": "Shipment rating. The format of this field isn't documented yet."
+                    },
+                    "comments": {
+                        "description": "Shipment comments. The format of this field isn't documented yet."
+                    },
+                    "evidences": {
+                        "type": "array",
+                        "description": "Delivery evidences. The format of the items isn't documented yet.",
+                        "maxItems": 100,
+                        "items": {
+                            "description": "Delivery evidence."
+                        }
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Service type, such as `PICKUP_DELIVERY`."
+                    },
+                    "notes": {
+                        "description": "Shipment notes. The format of this field isn't documented yet."
+                    },
+                    "orderValue": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Order value."
+                    },
+                    "paymentMethod": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Payment method of the shipment."
+                    },
+                    "carrierServiceType": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Service type of the carrier."
+                    },
+                    "rate": {
+                        "description": "Shipment rate. The format of this field isn't documented yet."
+                    },
+                    "shippingEstimatedDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Estimated shipping date."
+                    },
+                    "shippingFinishedDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Date when the shipping finished."
+                    },
+                    "timezone": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "Time zone of the shipment.",
+                        "properties": {
+                            "offset": {
+                                "type": "number",
+                                "description": "Time zone offset."
+                            },
+                            "value": {
+                                "type": "string",
+                                "description": "Time zone name."
+                            }
+                        }
+                    },
+                    "tags": {
+                        "type": "array",
+                        "nullable": true,
+                        "description": "Shipment tags. The format of the items isn't documented yet.",
+                        "maxItems": 100,
+                        "items": {
+                            "description": "Shipment tag."
+                        }
+                    },
+                    "deliveredDate": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Date when the shipment was delivered."
+                    },
+                    "sender": {
+                        "type": "object",
+                        "description": "Store data of the shipment.",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "city",
+                            "state",
+                            "country",
+                            "pickupDate",
+                            "zipCode"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Store name."
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "Store city."
+                            },
+                            "state": {
+                                "type": "string",
+                                "description": "Store state."
+                            },
+                            "country": {
+                                "type": "string",
+                                "description": "Store country."
+                            },
+                            "pickupDate": {
+                                "type": "string",
+                                "description": "Date and time when the store hands over the order to the carrier."
+                            },
+                            "zipCode": {
+                                "type": "string",
+                                "description": "Store postal code."
+                            }
+                        }
+                    },
+                    "receiver": {
+                        "type": "object",
+                        "description": "Customer data of the shipment.",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "city",
+                            "state",
+                            "country",
+                            "deliveryDate",
+                            "zipCode"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Customer name."
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "City of the delivery address."
+                            },
+                            "state": {
+                                "type": "string",
+                                "description": "State of the delivery address."
+                            },
+                            "country": {
+                                "type": "string",
+                                "description": "Country of the delivery address."
+                            },
+                            "deliveryDate": {
+                                "type": "string",
+                                "description": "Delivery date."
+                            },
+                            "zipCode": {
+                                "type": "string",
+                                "description": "Postal code of the delivery address."
+                            }
+                        }
+                    },
+                    "labels": {
+                        "type": "array",
+                        "description": "Shipping labels.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "nullable": true,
+                            "description": "Shipping label.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "Label identifier."
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "Label name."
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "description": "Label type."
+                                },
+                                "url": {
+                                    "type": "string",
+                                    "description": "Label URL."
+                                }
+                            }
+                        }
+                    },
+                    "packages": {
+                        "type": "array",
+                        "description": "Packages of the shipment.",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "description": "Package.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "Package identifier."
+                                },
+                                "orderId": {
+                                    "type": "string",
+                                    "description": "OMS order identifier of the package."
+                                },
+                                "envelope": {
+                                    "type": "string",
+                                    "description": "Envelope of the package."
+                                },
+                                "dimensions": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "Package dimensions."
+                                },
+                                "weight": {
+                                    "type": "string",
+                                    "description": "Package weight."
+                                },
+                                "totalValue": {
+                                    "type": "number",
+                                    "description": "Total value of the package."
+                                },
+                                "items": {
+                                    "type": "array",
+                                    "description": "Items in the package.",
+                                    "maxItems": 100,
+                                    "items": {
+                                        "description": "Item in the package."
+                                    }
+                                },
+                                "description": {
+                                    "type": "string",
+                                    "description": "Package description."
+                                },
+                                "categories": {
+                                    "type": "array",
+                                    "description": "Categories of the package.",
+                                    "maxItems": 100,
+                                    "items": {
+                                        "type": "string",
+                                        "description": "Category."
+                                    }
+                                },
+                                "systemMetric": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "System metrics of the package."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "security": [
+        {
+            "Authorization": []
+        }
+    ],
+    "tags": [
+        {
+            "name": "Shipments"
+        },
+        {
+            "name": "Carriers"
+        }
+    ]
+}
