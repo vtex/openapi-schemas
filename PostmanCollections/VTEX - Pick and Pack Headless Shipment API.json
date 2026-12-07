@@ -1,10 +1,10 @@
 {
   "_": {
-    "postman_id": "5ee04dd3-d645-40d3-89cc-0b6c5ff31deb"
+    "postman_id": "780360e7-6323-4828-9a9f-5be9559a61d5"
   },
   "item": [
     {
-      "id": "dbdddb69-3af0-41a0-8ff2-0540fae6dbfb",
+      "id": "02223264-07e1-4f88-ab47-1e2c7f5094e4",
       "name": "Shipments",
       "description": {
         "content": "",
@@ -12,12 +12,12 @@
       },
       "item": [
         {
-          "id": "78d7fc55-714b-481f-996a-0ee260025061",
+          "id": "6ddca31e-6f6c-49e2-bedf-ae7f48bf2987",
           "name": "Create delivery or pickup",
           "request": {
             "name": "Create delivery or pickup",
             "description": {
-              "content": "Creates a Delivery or a Pickup for an OMS order of a store that doesn't have Pick and Pack installed. The OMS order defines the service type: an order with `deliveryChannel` set to `PICKUP_IN_STORE` creates a Pickup, and any other order creates a Delivery.\r\n\r\nYou can create a service for an order in any status, except canceled orders, which return `TRP0035B`. Creating the service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n## Delivery and Pickup requirements\r\n\r\n- **Delivery:** Send `carrierId`, obtained from [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers). If the carrier is a broker (`isBroker` is `true`), also send `metaData.carrier`, copied as is from the `createFields` of an option returned by [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates). If either field is missing, the request returns `400` with `TRP0003B` or `TRP0042B`.\r\n- **Pickup:** Don't send `carrierId`. The platform sets the carrier for a Pickup, so any `carrierId` in the body is ignored. If the order isn't marked for store pickup in the OMS and you omit `carrierId`, the request is handled as a Delivery and fails with `TRP0003B`.\r\n\r\n## Overriding derived fields\r\n\r\nThe platform builds the service from the OMS order and the store settings. You can override only the fields documented in the request body. Other fields aren't supported and may be ignored or rejected in a future version. The merge rules are:\r\n\r\n- Objects merge field by field. For example, sending `receiver.phone` keeps the derived `receiver.email`.\r\n- `packages` replaces the whole derived list. It isn't merged item by item.\r\n- An explicit `null` replaces the derived value.\r\n- A field you don't send keeps the derived value.\r\n\r\n## Timeouts and retries\r\n\r\nThis request can take up to 30 seconds, so set your client timeout above that. A timeout or a `502` response with `TRP0044E` means the result is unknown, so send the same request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n\r\n>ℹ️ The response body has the same format as the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API, which you can use to retrieve the shipment later.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+              "content": "Creates a Delivery or a Pickup for an OMS order of a store that doesn't have Pick and Pack installed. The OMS order defines the service type: an order with `deliveryChannel` set to `PICKUP_IN_STORE` creates a Pickup (`type` is `PICKUP`), and any other order creates a Delivery (`type` is `PICKUP_DELIVERY`).\r\n\r\nYou can create a service for an order in any status, except orders that are canceled, being canceled, or with a cancellation requested, which return `TRP0035B`. Creating the service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n## Delivery and Pickup requirements\r\n\r\n- **Delivery:** Send `carrierId`, obtained from [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers). If the carrier is a broker (`isBroker` is `true`), also send `metaData.carrier`, copied as is from the `createFields` of an option returned by [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates). If either field is missing, the request returns `400` with `TRP0003B` or `TRP0042B`.\r\n- **Pickup:** Don't send `carrierId`. A Pickup uses the platform manual carrier, so any `carrierId` in the body is ignored. The manual carrier must be enabled for the store in **Tracking > Carriers**. Otherwise, the request returns `400` with `TRP0002E` or `TRP0021B`. If the order isn't marked for store pickup in the OMS and you omit `carrierId`, the request is handled as a Delivery and fails with `TRP0003B`.\r\n\r\n## Overriding derived fields\r\n\r\nThe platform builds the service from the OMS order and the store settings. You can override only the fields documented in the request body. Other fields aren't supported and may be ignored or rejected in a future version. The merge rules are:\r\n\r\n- Objects merge field by field. For example, sending `receiver.phone` keeps the derived `receiver.email`.\r\n- `packages` replaces the whole derived list. It isn't merged item by item.\r\n- An explicit `null` replaces the derived value.\r\n- A field you don't send keeps the derived value.\r\n\r\n## Carrier allocation\r\n\r\nIf the carrier has an `allocationTime`, the platform sends the service to the carrier only within that number of minutes before `sender.pickupDate`. In this case, the `201` response may not have a `serviceId` yet. Services of carriers without `allocationTime` are sent to the carrier immediately.\r\n\r\n## Timeouts and retries\r\n\r\nThis request can take up to 30 seconds, so set your client timeout above that. A timeout or a `502` response with `TRP0044E` means the result is unknown, so send the same request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n\r\n## Carrier and tracking service errors\r\n\r\nA `4xx` error from the tracking service or the carrier, other than `401` and `403`, is returned with the same status code and a body with only `code`, `message`, and `type`. These codes are defined by each carrier. A `401`, `403`, or `5xx` error, a timeout, or a network error returns `502` with `TRP0044E`. Messages of these errors may be localized according to the `Accept-Language` header.\r\n\r\n>ℹ️ The response body has the same format as the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API, which you can use to retrieve the shipment later.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from the API key of a user with the **Owner (Admin Super)** or **Fulfillment admin** [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) in the VTEX Admin. To use the `X-PNP-Account` header, the key must belong to a user with one of these roles in the main account.",
               "type": "text/plain"
             },
             "url": {
@@ -61,7 +61,7 @@
               {
                 "disabled": true,
                 "description": {
-                  "content": "Language of the error `message` text. Error codes don't change.",
+                  "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                   "type": "text/plain"
                 },
                 "key": "Accept-Language",
@@ -93,7 +93,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "b3e998c2-ea96-4577-8f8b-93b01b497734",
+              "id": "4d26755d-02b7-4cec-8670-a940b76e6384",
               "name": "Delivery with a direct carrier",
               "originalRequest": {
                 "url": {
@@ -137,7 +137,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -187,7 +187,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "e86ef933-9884-4375-9357-c99a89878bb5",
+              "id": "7d2f9232-273e-4f31-add1-c49493c09549",
               "name": "Delivery with a broker carrier",
               "originalRequest": {
                 "url": {
@@ -231,7 +231,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -281,7 +281,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "f87f6c6a-22b6-4432-bccb-06e4a69c1d0a",
+              "id": "c49eb38e-7a67-4c0e-a9a7-ad9c9c0d082d",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -325,7 +325,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -375,7 +375,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "5a608f5d-2dea-4239-a4dc-b0c8b0a0a4ae",
+              "id": "409f4dd7-cced-464f-ac7a-400ed3000b9d",
               "name": "Body doesn't match the request schema",
               "originalRequest": {
                 "url": {
@@ -419,7 +419,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -469,7 +469,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "44b6a9aa-6644-4e0a-8d72-b84a0d0b012b",
+              "id": "e9606886-d042-4791-a813-a9fef50054aa",
               "name": "Missing carrier for a Delivery",
               "originalRequest": {
                 "url": {
@@ -513,7 +513,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -563,7 +563,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "bc0e8bf1-bef8-4235-8752-15ee4ab72d3a",
+              "id": "6b137461-f635-46fc-8e2a-8a7b0a41ea0e",
               "name": "Invalid create body",
               "originalRequest": {
                 "url": {
@@ -607,7 +607,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -657,7 +657,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "a4d6ebcd-ae74-426d-8999-a7dafd66e4c1",
+              "id": "943929ce-6b66-40c5-8e90-5648e7e85e62",
               "name": "Missing token",
               "originalRequest": {
                 "url": {
@@ -701,7 +701,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -751,7 +751,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "cec3259a-3e7c-4b0a-94d1-064e01af4f2e",
+              "id": "c5365500-b6c0-4ac6-ab17-d1142b20289f",
               "name": "Expired token",
               "originalRequest": {
                 "url": {
@@ -795,7 +795,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -845,7 +845,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "6b995d87-7966-47fd-9c0b-9e5b19c5db0a",
+              "id": "206f1072-7bf3-42e7-8977-8ef5af0d9e66",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -889,7 +889,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -939,7 +939,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "41790cca-fae7-403c-a3ae-b53827c15482",
+              "id": "3fe23acf-c9c2-462c-92a6-46803852e545",
               "name": "Delivery with a direct carrier",
               "originalRequest": {
                 "url": {
@@ -983,7 +983,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1026,14 +1026,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the requested child store.\"\n}",
+              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the named account\"\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "f6388a5c-7b5a-4351-8313-8295ac887523",
+              "id": "c6fddda0-7b73-43fe-866f-5797c0a8d85e",
               "name": "Delivery with a broker carrier",
               "originalRequest": {
                 "url": {
@@ -1077,7 +1077,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1120,14 +1120,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the requested child store.\"\n}",
+              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the named account\"\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "ed969c04-f062-4d1c-a8de-3de9802ca486",
+              "id": "60e13894-66e4-4854-8dd9-9edcc8ff9017",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -1171,7 +1171,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1214,14 +1214,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the requested child store.\"\n}",
+              "body": "{\n  \"code\": \"TRP0049B\",\n  \"message\": \"This account cannot act for the named account\"\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "6a6fc84e-c84d-4516-9759-406bc8d65ec6",
+              "id": "7f534a11-9440-455f-9b93-e62476818dcd",
               "name": "Delivery with a direct carrier",
               "originalRequest": {
                 "url": {
@@ -1265,7 +1265,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1315,7 +1315,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "890a1cf1-d562-4e68-9e16-372018732e60",
+              "id": "de2fd2fe-4e96-414a-941a-9ebc7f915296",
               "name": "Delivery with a broker carrier",
               "originalRequest": {
                 "url": {
@@ -1359,7 +1359,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1409,7 +1409,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "613d3260-d5b3-47f4-803a-cc0d80ee4dcf",
+              "id": "204eec34-9587-4f30-a2a4-9ab89c0fab3d",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -1453,7 +1453,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1503,7 +1503,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "006c18bd-0165-4e45-8759-079c43f6dd68",
+              "id": "4517ec88-f12b-474f-89ae-99158a69e872",
               "name": "Delivery with a direct carrier",
               "originalRequest": {
                 "url": {
@@ -1547,7 +1547,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1590,14 +1590,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A service of this type already exists for this order.\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
+              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A delivery service already exists for this order\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "d924f30b-ff28-45fa-ac0c-fab98720134c",
+              "id": "ba964156-1398-4b77-bea0-56294a641196",
               "name": "Delivery with a broker carrier",
               "originalRequest": {
                 "url": {
@@ -1641,7 +1641,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1684,14 +1684,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A service of this type already exists for this order.\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
+              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A delivery service already exists for this order\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "8f1f9ffe-f763-4567-9d00-a0861c8eb066",
+              "id": "1dfdeb48-38e0-4d5d-a2fb-42a1e45b7c94",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -1735,7 +1735,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1778,14 +1778,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A service of this type already exists for this order.\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
+              "body": "{\n  \"code\": \"TRP0039B\",\n  \"message\": \"A delivery service already exists for this order\",\n  \"data\": {\n    \"serviceId\": \"examplestore-shipment-0001\"\n  }\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "128dfb68-44cd-497e-9efa-a85b84d62e80",
+              "id": "2be4eacb-f79f-4476-ac20-3af65bd63353",
               "name": "Order couldn't be read",
               "originalRequest": {
                 "url": {
@@ -1829,7 +1829,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1879,7 +1879,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "cc969f6e-7fe8-4a56-8021-b1f3714b305b",
+              "id": "2b186ea0-dc24-47ce-adc2-74a7a53bc986",
               "name": "Tracking service timeout",
               "originalRequest": {
                 "url": {
@@ -1923,7 +1923,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -1973,7 +1973,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "2cb61756-a7d0-4e22-87d6-d1d18734f7a8",
+              "id": "b2498811-9eb6-43c3-8950-b876789d85f0",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -2017,7 +2017,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2067,7 +2067,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "c5492739-a98e-4007-81ac-68b4440c1fcc",
+              "id": "389de3ba-ba72-47d6-ac44-2b7515ef3fbf",
               "name": "Delivery with a direct carrier",
               "originalRequest": {
                 "url": {
@@ -2111,7 +2111,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2161,7 +2161,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "4569d98a-25d7-4b39-b92a-678cde995fd0",
+              "id": "a2d9b620-7b5c-4bf5-8c49-119b02ba8abe",
               "name": "Delivery with a broker carrier",
               "originalRequest": {
                 "url": {
@@ -2205,7 +2205,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2255,7 +2255,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "7997dafc-12e3-47b4-b499-1e6dc29cca61",
+              "id": "e5e94f69-b373-41f7-a2a1-e57ad43c37ef",
               "name": "Pickup",
               "originalRequest": {
                 "url": {
@@ -2299,7 +2299,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2350,13 +2350,13 @@
             {
               "listen": "test",
               "script": {
-                "id": "70020104-7a22-4922-bc6e-8a8ef2a9c278",
+                "id": "10706817-84f7-487f-8415-23e39d8ba5c6",
                 "type": "text/javascript",
                 "exec": [
                   "// Validate status 2xx \npm.test(\"[POST]::/shipments - Status code is 2xx\", function () {\n   pm.response.to.be.success;\n});\n",
                   "// Validate if response header has matching content-type\npm.test(\"[POST]::/shipments - Content-Type is application/json\", function () {\n   pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\n});\n",
                   "// Validate if response has JSON Body \npm.test(\"[POST]::/shipments - Response has JSON Body\", function () {\n    pm.response.to.have.jsonBody();\n});\n",
-                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Shipment created for the order.\",\"additionalProperties\":false,\"required\":[\"id\",\"orderId\",\"carrierId\",\"status\",\"type\",\"sender\",\"receiver\",\"agent\",\"labels\",\"packages\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Shipment identifier.\"},\"orderId\":{\"type\":\"string\",\"description\":\"OMS order identifier.\"},\"carrierId\":{\"type\":\"string\",\"description\":\"Carrier identifier.\"},\"serviceId\":{\"type\":\"string\",\"description\":\"Identifier of the service in the tracking service.\"},\"carrierName\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier name.\"},\"seller\":{\"type\":\"string\",\"description\":\"Account name of the store that owns the shipment.\"},\"status\":{\"type\":\"string\",\"description\":\"Shipment status, such as `PENDING`.\"},\"agent\":{\"type\":\"object\",\"description\":\"Delivery agent assigned to the shipment. The fields are empty when no agent is assigned.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"vehicle\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Agent identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Agent name.\"},\"vehicle\":{\"type\":[\"object\",\"null\"],\"description\":\"Agent vehicle.\"}}},\"trackingUrl\":{\"type\":[\"string\",\"null\"],\"description\":\"Tracking URL of the shipment.\"},\"totalDistanceTraveled\":{\"type\":[\"number\",\"null\"],\"description\":\"Total distance traveled by the agent.\"},\"rating\":{\"description\":\"Shipment rating. The format of this field isn't documented yet.\"},\"comments\":{\"description\":\"Shipment comments. The format of this field isn't documented yet.\"},\"evidences\":{\"type\":\"array\",\"description\":\"Delivery evidences. The format of the items isn't documented yet.\",\"maxItems\":100,\"items\":{\"description\":\"Delivery evidence.\"}},\"type\":{\"type\":\"string\",\"description\":\"Service type, such as `PICKUP_DELIVERY`.\"},\"notes\":{\"description\":\"Shipment notes. The format of this field isn't documented yet.\"},\"orderValue\":{\"type\":[\"number\",\"null\"],\"description\":\"Order value.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Payment method of the shipment.\"},\"carrierServiceType\":{\"type\":[\"string\",\"null\"],\"description\":\"Service type of the carrier.\"},\"rate\":{\"description\":\"Shipment rate. The format of this field isn't documented yet.\"},\"shippingEstimatedDate\":{\"type\":[\"string\",\"null\"],\"description\":\"Estimated shipping date.\"},\"shippingFinishedDate\":{\"type\":[\"string\",\"null\"],\"description\":\"Date when the shipping finished.\"},\"timezone\":{\"type\":[\"object\",\"null\"],\"description\":\"Time zone of the shipment.\",\"properties\":{\"offset\":{\"type\":\"number\",\"description\":\"Time zone offset.\"},\"value\":{\"type\":\"string\",\"description\":\"Time zone name.\"}}},\"tags\":{\"type\":[\"array\",\"null\"],\"description\":\"Shipment tags. The format of the items isn't documented yet.\",\"maxItems\":100,\"items\":{\"description\":\"Shipment tag.\"}},\"deliveredDate\":{\"type\":[\"string\",\"null\"],\"description\":\"Date when the shipment was delivered.\"},\"sender\":{\"type\":\"object\",\"description\":\"Store data of the shipment.\",\"additionalProperties\":false,\"required\":[\"name\",\"city\",\"state\",\"country\",\"pickupDate\",\"zipCode\"],\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"Store name.\"},\"city\":{\"type\":\"string\",\"description\":\"Store city.\"},\"state\":{\"type\":\"string\",\"description\":\"Store state.\"},\"country\":{\"type\":\"string\",\"description\":\"Store country.\"},\"pickupDate\":{\"type\":\"string\",\"description\":\"Date and time when the store hands over the order to the carrier.\"},\"zipCode\":{\"type\":\"string\",\"description\":\"Store postal code.\"}}},\"receiver\":{\"type\":\"object\",\"description\":\"Customer data of the shipment.\",\"additionalProperties\":false,\"required\":[\"name\",\"city\",\"state\",\"country\",\"deliveryDate\",\"zipCode\"],\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"Customer name.\"},\"city\":{\"type\":\"string\",\"description\":\"City of the delivery address.\"},\"state\":{\"type\":\"string\",\"description\":\"State of the delivery address.\"},\"country\":{\"type\":\"string\",\"description\":\"Country of the delivery address.\"},\"deliveryDate\":{\"type\":\"string\",\"description\":\"Delivery date.\"},\"zipCode\":{\"type\":\"string\",\"description\":\"Postal code of the delivery address.\"}}},\"labels\":{\"type\":\"array\",\"description\":\"Shipping labels.\",\"maxItems\":100,\"items\":{\"type\":[\"object\",\"null\"],\"description\":\"Shipping label.\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Label identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Label name.\"},\"type\":{\"type\":\"string\",\"description\":\"Label type.\"},\"url\":{\"type\":\"string\",\"description\":\"Label URL.\"}}}},\"packages\":{\"type\":\"array\",\"description\":\"Packages of the shipment.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Package.\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Package identifier.\"},\"orderId\":{\"type\":\"string\",\"description\":\"OMS order identifier of the package.\"},\"envelope\":{\"type\":\"string\",\"description\":\"Envelope of the package.\"},\"dimensions\":{\"type\":[\"object\",\"null\"],\"description\":\"Package dimensions.\"},\"weight\":{\"type\":\"string\",\"description\":\"Package weight.\"},\"totalValue\":{\"type\":\"number\",\"description\":\"Total value of the package.\"},\"items\":{\"type\":\"array\",\"description\":\"Items in the package.\",\"maxItems\":100,\"items\":{\"description\":\"Item in the package.\"}},\"description\":{\"type\":\"string\",\"description\":\"Package description.\"},\"categories\":{\"type\":\"array\",\"description\":\"Categories of the package.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Category.\"}},\"systemMetric\":{\"type\":[\"object\",\"null\"],\"description\":\"System metrics of the package.\"}}}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[POST]::/shipments - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
+                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Shipment created for the order.\",\"additionalProperties\":false,\"required\":[\"id\",\"orderId\",\"carrierId\",\"status\",\"type\",\"sender\",\"receiver\",\"agent\",\"labels\",\"packages\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Shipment identifier.\"},\"orderId\":{\"type\":\"string\",\"description\":\"OMS order identifier.\"},\"carrierId\":{\"type\":\"string\",\"description\":\"Carrier identifier. For a Pickup, this is the platform manual carrier.\"},\"serviceId\":{\"type\":\"string\",\"description\":\"Identifier of the service at the carrier. It can be missing from the `201` response when the carrier has an `allocationTime`, because the service is sent to the carrier only when that window starts.\"},\"carrierName\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier name, as configured for the carrier.\"},\"seller\":{\"type\":\"string\",\"description\":\"Account name of the store that owns the shipment. The platform sets it to the account of the request, which is the child store when `X-PNP-Account` is sent.\"},\"status\":{\"type\":\"string\",\"description\":\"Shipment status.\",\"enum\":[\"CREATED\",\"PENDING\",\"ASSIGNED\",\"PICKED\",\"ON_ROUTE\",\"INCIDENT\",\"RETURNED\",\"DELIVERED\",\"CANCELED\",\"ON_HOLD\",\"TRANSFER\"]},\"agent\":{\"type\":\"object\",\"description\":\"Delivery agent assigned to the shipment. The fields are empty when no agent is assigned.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"vehicle\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Agent identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Agent name.\"},\"vehicle\":{\"type\":[\"string\",\"null\"],\"description\":\"Agent vehicle.\",\"enum\":[\"SCOOTER\",\"VAN\",\"CAR\",\"TRUCK\",\"BIKE\",\"WALK\",\"DRONE\",null]}}},\"trackingUrl\":{\"type\":[\"string\",\"null\"],\"description\":\"Tracking URL of the shipment.\"},\"totalDistanceTraveled\":{\"type\":[\"number\",\"null\"],\"description\":\"Total distance traveled, as reported by the carrier.\"},\"rating\":{\"type\":\"number\",\"description\":\"Shipment rating.\"},\"comments\":{\"type\":\"string\",\"description\":\"Shipment comments.\"},\"evidences\":{\"type\":\"array\",\"description\":\"Delivery evidences.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Delivery evidence.\",\"properties\":{\"type\":{\"type\":\"string\",\"description\":\"Evidence type.\",\"enum\":[\"TEXT\",\"IMAGE\"]},\"content\":{\"type\":\"string\",\"description\":\"Evidence content.\"},\"date\":{\"type\":\"string\",\"description\":\"Date of the evidence.\"},\"author\":{\"type\":\"string\",\"description\":\"Author of the evidence.\"}}}},\"type\":{\"type\":\"string\",\"description\":\"Service type. A Delivery has the `PICKUP_DELIVERY` value, and a Pickup has the `PICKUP` value.\",\"enum\":[\"PICKUP_DELIVERY\",\"PICKUP\"]},\"notes\":{\"type\":\"array\",\"description\":\"Shipment notes.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Shipment note.\",\"properties\":{\"type\":{\"type\":\"string\",\"description\":\"Note type.\",\"enum\":[\"COMMENT\",\"ERROR\"]},\"date\":{\"type\":\"string\",\"description\":\"Date of the note.\"},\"content\":{\"type\":\"string\",\"description\":\"Note content.\"},\"author\":{\"type\":\"string\",\"description\":\"Author of the note.\"}}}},\"orderValue\":{\"type\":[\"number\",\"null\"],\"description\":\"Order value.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Payment method of the shipment.\"},\"carrierServiceType\":{\"type\":[\"string\",\"null\"],\"description\":\"Service type of the carrier.\"},\"rate\":{\"type\":\"object\",\"description\":\"Shipment prices.\",\"properties\":{\"shippingPrice\":{\"type\":\"object\",\"description\":\"Shipping price.\",\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"ISO currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Amount as returned by the carrier.\"}}},\"insurancePrice\":{\"type\":\"object\",\"description\":\"Insurance price.\",\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"ISO currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Amount as returned by the carrier.\"}}}}},\"shippingEstimatedDate\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\",\"description\":\"Estimated shipping date in ISO 8601 format.\"},\"shippingFinishedDate\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\",\"description\":\"Date when the shipping finished, in ISO 8601 format.\"},\"timezone\":{\"type\":[\"object\",\"null\"],\"description\":\"Time zone of the shipment.\",\"properties\":{\"offset\":{\"type\":\"number\",\"description\":\"Time zone offset in minutes.\"},\"value\":{\"type\":\"string\",\"description\":\"IANA time zone name. The default value is `Etc/UTC`.\"}}},\"tags\":{\"type\":[\"array\",\"null\"],\"description\":\"Shipment tags.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Shipment tag.\"}},\"deliveredDate\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\",\"description\":\"Date when the shipment was delivered, in ISO 8601 format.\"},\"sender\":{\"type\":\"object\",\"description\":\"Store data of the shipment.\",\"additionalProperties\":false,\"required\":[\"name\",\"city\",\"state\",\"country\",\"pickupDate\",\"zipCode\"],\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"Store name.\"},\"city\":{\"type\":\"string\",\"description\":\"Store city.\"},\"state\":{\"type\":\"string\",\"description\":\"Store state.\"},\"country\":{\"type\":\"string\",\"description\":\"Store country.\"},\"pickupDate\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"Date and time when the store hands over the order to the carrier, in ISO 8601 format.\"},\"zipCode\":{\"type\":\"string\",\"description\":\"Store postal code.\"}}},\"receiver\":{\"type\":\"object\",\"description\":\"Customer data of the shipment.\",\"additionalProperties\":false,\"required\":[\"name\",\"city\",\"state\",\"country\",\"deliveryDate\",\"zipCode\"],\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"Customer name.\"},\"city\":{\"type\":\"string\",\"description\":\"City of the delivery address.\"},\"state\":{\"type\":\"string\",\"description\":\"State of the delivery address.\"},\"country\":{\"type\":\"string\",\"description\":\"Country of the delivery address.\"},\"deliveryDate\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"Delivery date in ISO 8601 format.\"},\"zipCode\":{\"type\":\"string\",\"description\":\"Postal code of the delivery address.\"}}},\"labels\":{\"type\":\"array\",\"description\":\"Shipping labels.\",\"maxItems\":100,\"items\":{\"type\":[\"object\",\"null\"],\"description\":\"Shipping label.\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Label identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Label name.\"},\"type\":{\"type\":\"string\",\"description\":\"Label type.\"},\"url\":{\"type\":\"string\",\"description\":\"Label URL.\"}}}},\"packages\":{\"type\":\"array\",\"description\":\"Packages of the shipment.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Package.\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Package identifier.\"},\"orderId\":{\"type\":\"string\",\"description\":\"OMS order identifier of the package.\"},\"envelope\":{\"type\":\"string\",\"description\":\"Envelope type, as free text. The derived value is `Box`.\"},\"dimensions\":{\"type\":[\"object\",\"null\"],\"description\":\"Package dimensions in centimeters, as numeric strings without the unit.\",\"properties\":{\"width\":{\"type\":\"string\",\"description\":\"Package width in centimeters.\"},\"height\":{\"type\":\"string\",\"description\":\"Package height in centimeters.\"},\"length\":{\"type\":\"string\",\"description\":\"Package length in centimeters.\"}}},\"weight\":{\"type\":\"string\",\"description\":\"Package weight in kilograms, as a numeric string without the unit.\"},\"totalValue\":{\"type\":\"number\",\"description\":\"Total value of the package, which is the sum of each item unit price multiplied by its quantity, in the order currency.\"},\"items\":{\"type\":\"array\",\"description\":\"Items in the package.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Item in the package.\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Item identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Item name.\"},\"ean\":{\"type\":\"string\",\"description\":\"Item EAN code.\"},\"refId\":{\"type\":\"string\",\"description\":\"Item reference code.\"},\"image\":{\"type\":[\"string\",\"null\"],\"description\":\"URL of the item image.\"},\"type\":{\"type\":\"string\",\"description\":\"Item type, as free text.\"},\"price\":{\"type\":\"number\",\"description\":\"Unit price of the item, in the order currency.\"},\"weight\":{\"type\":\"string\",\"description\":\"Item weight in kilograms, as a numeric string without the unit.\"},\"quantity\":{\"type\":\"number\",\"description\":\"Item quantity.\"}}}},\"description\":{\"type\":\"string\",\"description\":\"Package description.\"},\"categories\":{\"type\":\"array\",\"description\":\"Category names of the items in the package, without duplicates.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Category name.\"}},\"systemMetric\":{\"type\":[\"object\",\"null\"],\"description\":\"Unit system configured in the packaging options of the sales channel.\",\"properties\":{\"unitSystem\":{\"type\":\"string\",\"description\":\"Unit system.\",\"enum\":[\"METRIC\",\"IMPERIAL\"]},\"dimensionUnit\":{\"type\":\"string\",\"description\":\"Dimension unit.\",\"enum\":[\"cm\",\"in\"]},\"weightUnit\":{\"type\":\"string\",\"description\":\"Weight unit.\",\"enum\":[\"kg\",\"lb\"]}}}}}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[POST]::/shipments - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
                 ]
               }
             }
@@ -2369,7 +2369,7 @@
       "event": []
     },
     {
-      "id": "47ffa675-7a99-4d04-8956-f33c2bb1a798",
+      "id": "9ebbdd91-79a5-4b4f-823c-b1bfa44beef6",
       "name": "Carriers",
       "description": {
         "content": "",
@@ -2377,12 +2377,12 @@
       },
       "item": [
         {
-          "id": "cf28df78-cd2f-4ca7-b50d-ef7b28a627de",
+          "id": "d5da7a86-5faa-4904-99dc-c0fd2dcf7e02",
           "name": "List carriers",
           "request": {
             "name": "List carriers",
             "description": {
-              "content": "Lists the active carriers configured for the store, sorted by name. Only carriers that can be used to [create a Delivery](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) are returned. An empty array means that the store has no usable carrier.\r\n\r\nUse the `id` of a carrier as the `carrierId` of a Delivery. If the carrier is a broker (`isBroker` is `true`), [quote the carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) before creating the Delivery.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+              "content": "Lists the active carriers configured for the store, sorted by name. Only carriers that can be used to [create a Delivery](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) are returned. An empty array means that the store has no usable carrier.\r\n\r\nUse the `id` of a carrier as the `carrierId` of a Delivery. If the carrier is a broker (`isBroker` is `true`), [quote the carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) before creating the Delivery.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from the API key of a user with the **Owner (Admin Super)** or **Fulfillment admin** [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) in the VTEX Admin. To use the `X-PNP-Account` header, the key must belong to a user with one of these roles in the main account.",
               "type": "text/plain"
             },
             "url": {
@@ -2417,7 +2417,7 @@
               {
                 "disabled": true,
                 "description": {
-                  "content": "Language of the error `message` text. Error codes don't change.",
+                  "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                   "type": "text/plain"
                 },
                 "key": "Accept-Language",
@@ -2436,7 +2436,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "09112405-edde-4e71-b2a0-7c89a4406e45",
+              "id": "c6bf3fcf-ac97-4445-8644-73d8dd9552e6",
               "name": "OK",
               "originalRequest": {
                 "url": {
@@ -2471,7 +2471,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2508,7 +2508,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "f3182b27-fd22-4386-8837-804a965f5d17",
+              "id": "3360c3e3-0576-4fda-8631-1fba9884a634",
               "name": "Bad Request\r\n\r\nPick and Pack is installed on the store.",
               "originalRequest": {
                 "url": {
@@ -2543,7 +2543,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2580,7 +2580,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "feb89cf4-0ba6-41be-a9c5-1cac8b8ddc19",
+              "id": "3f9fbbe1-a93e-4dc6-8010-9675755046ad",
               "name": "Missing token",
               "originalRequest": {
                 "url": {
@@ -2615,7 +2615,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2652,7 +2652,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "68021e39-205e-463f-b6f7-7296a84b5701",
+              "id": "70643056-2795-46c1-b145-b6f7153bdbd6",
               "name": "Expired token",
               "originalRequest": {
                 "url": {
@@ -2687,7 +2687,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2724,7 +2724,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "7d042e53-a139-43c4-8550-a281536211a4",
+              "id": "c6db9c3e-7190-42fd-a51a-5614e40853d7",
               "name": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
               "originalRequest": {
                 "url": {
@@ -2759,7 +2759,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2796,7 +2796,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "41c0de6b-d948-4de8-8451-739b1dca05f1",
+              "id": "67ae573a-33ba-4106-8530-0cd76a0ce1b4",
               "name": "Service Unavailable\r\n\r\nA dependency is down or busy.",
               "originalRequest": {
                 "url": {
@@ -2831,7 +2831,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -2869,13 +2869,13 @@
             {
               "listen": "test",
               "script": {
-                "id": "5e9a1bec-50a6-4a31-aae7-6664c382b63b",
+                "id": "0548a82e-6fa7-4f26-a1bb-b5d07e46ccf0",
                 "type": "text/javascript",
                 "exec": [
                   "// Validate status 2xx \npm.test(\"[GET]::/carriers - Status code is 2xx\", function () {\n   pm.response.to.be.success;\n});\n",
                   "// Validate if response header has matching content-type\npm.test(\"[GET]::/carriers - Content-Type is application/json\", function () {\n   pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\n});\n",
                   "// Validate if response has JSON Body \npm.test(\"[GET]::/carriers - Response has JSON Body\", function () {\n    pm.response.to.have.jsonBody();\n});\n",
-                  "// Response Validation\nconst schema = {\"type\":\"array\",\"description\":\"List of carriers of the store.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Carrier configured for the store.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"logo\",\"isBroker\",\"serviceTypes\",\"paymentMethods\",\"storeDefaults\",\"quotable\",\"countries\",\"allocationTime\",\"cancelable\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier. Use it as the `carrierId` of a Delivery.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"logo\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier logo. It can be a large value, so check its size before storing or displaying it.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery.\"},\"serviceTypes\":{\"type\":\"array\",\"description\":\"Service types supported by the carrier, such as `NATIONAL`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Service type.\"}},\"paymentMethods\":{\"type\":\"array\",\"description\":\"Payment methods supported by the carrier, such as `CREDIT`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Payment method.\"}},\"storeDefaults\":{\"type\":\"array\",\"description\":\"Default service type and payment method combinations configured by the store for this carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Default combination of service type and payment method.\",\"additionalProperties\":false,\"required\":[\"serviceType\",\"paymentMethod\"],\"properties\":{\"serviceType\":{\"type\":\"string\",\"description\":\"Default service type.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Default payment method.\"}}}},\"quotable\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`.\"},\"countries\":{\"type\":\"array\",\"description\":\"Countries served by the carrier, such as `USA`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Country code.\"}},\"allocationTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Allocation time configured for the carrier.\"},\"cancelable\":{\"type\":[\"boolean\",\"null\"],\"description\":\"Indicates whether services of this carrier can be canceled.\"}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[GET]::/carriers - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
+                  "// Response Validation\nconst schema = {\"type\":\"array\",\"description\":\"List of carriers of the store.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Carrier configured for the store.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"logo\",\"isBroker\",\"serviceTypes\",\"paymentMethods\",\"storeDefaults\",\"quotable\",\"countries\",\"allocationTime\",\"cancelable\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier. Use it as the `carrierId` of a Delivery.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"logo\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier logo. It can be a large value, so check its size before storing or displaying it.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery.\"},\"serviceTypes\":{\"type\":\"array\",\"description\":\"Service types supported by the carrier, for example, `NATIONAL`, `INTERNATIONAL`, `EXPRESS`, or `SPECIALIZED`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Service type.\"}},\"paymentMethods\":{\"type\":\"array\",\"description\":\"Payment methods supported by the carrier, for example, `CREDIT`, `CASH_ON_DELIVERY`, `ONLINE`, `PIN_PAD`, or `OTHER`. The default payment method of a created service is `ONLINE`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Payment method.\"}},\"storeDefaults\":{\"type\":\"array\",\"description\":\"Default service type and payment method combinations configured by the store for this carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Default combination of service type and payment method.\",\"additionalProperties\":false,\"required\":[\"serviceType\",\"paymentMethod\"],\"properties\":{\"serviceType\":{\"type\":\"string\",\"description\":\"Default service type.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Default payment method.\"}}}},\"quotable\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`.\"},\"countries\":{\"type\":\"array\",\"description\":\"Countries served by the carrier, as ISO 3166-1 alpha-3 codes, such as `USA`. An empty array means the carrier serves any country.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"ISO 3166-1 alpha-3 country code.\"}},\"allocationTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Time window, in minutes, before `sender.pickupDate` in which the platform sends the service to the carrier. When `null`, the service is sent to the carrier as soon as it is created.\"},\"cancelable\":{\"type\":[\"boolean\",\"null\"],\"description\":\"Indicates whether services of this carrier can be canceled. This API has no cancellation endpoint, so this field is informational.\"}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[GET]::/carriers - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
                 ]
               }
             }
@@ -2885,12 +2885,12 @@
           }
         },
         {
-          "id": "5b9b0131-b48b-4818-bfb9-4031bdee596f",
+          "id": "e309fabe-c885-4a37-bb73-5909073510c0",
           "name": "Get carrier",
           "request": {
             "name": "Get carrier",
             "description": {
-              "content": "Returns a carrier configured for the store. A carrier that isn't configured, isn't active, or can't be used by the store returns `404` with `TRP0046B`.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+              "content": "Returns a carrier configured for the store. A carrier that isn't configured, isn't active, or can't be used by the store returns `404` with `TRP0046B`.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from the API key of a user with the **Owner (Admin Super)** or **Fulfillment admin** [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) in the VTEX Admin. To use the `X-PNP-Account` header, the key must belong to a user with one of these roles in the main account.",
               "type": "text/plain"
             },
             "url": {
@@ -2937,7 +2937,7 @@
               {
                 "disabled": true,
                 "description": {
-                  "content": "Language of the error `message` text. Error codes don't change.",
+                  "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                   "type": "text/plain"
                 },
                 "key": "Accept-Language",
@@ -2956,7 +2956,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "f1c9df20-2b3b-4aac-b8e7-a7fe473292c1",
+              "id": "7e654ab9-d709-4a78-9772-643be06b78f1",
               "name": "OK",
               "originalRequest": {
                 "url": {
@@ -2992,7 +2992,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3029,7 +3029,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "433abe99-a793-48b5-a0a7-e55805f484f6",
+              "id": "6a13277e-7db1-469a-b7be-dc6ded6523a9",
               "name": "Bad Request\r\n\r\nPick and Pack is installed on the store.",
               "originalRequest": {
                 "url": {
@@ -3065,7 +3065,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3102,7 +3102,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "6302bda7-d146-4680-ad12-971acc05e159",
+              "id": "d763aace-cf8c-4082-91db-471a4bc122e8",
               "name": "Missing token",
               "originalRequest": {
                 "url": {
@@ -3138,7 +3138,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3175,7 +3175,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "61bd1084-0a51-4951-b25e-a4e1990dee57",
+              "id": "663a7d9e-49a4-4662-a9d6-faeac4700a82",
               "name": "Expired token",
               "originalRequest": {
                 "url": {
@@ -3211,7 +3211,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3248,7 +3248,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "542ee7b0-463c-4180-ab65-d26d4f3c7caf",
+              "id": "1020c1c8-b25e-4989-a87a-f4352af6f8f8",
               "name": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
               "originalRequest": {
                 "url": {
@@ -3284,7 +3284,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3321,7 +3321,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "5beae9de-11aa-4fba-9580-ff2fbcd89689",
+              "id": "605a5c04-e0b0-4e1f-939b-36b7254d61d6",
               "name": "Not Found\r\n\r\nThe carrier is not available for this store.",
               "originalRequest": {
                 "url": {
@@ -3357,7 +3357,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3394,7 +3394,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "a8f06e0f-75b5-4b51-ba05-d5cb66b759c1",
+              "id": "04d0f173-fe73-4479-a9a8-f16909e578cd",
               "name": "Service Unavailable\r\n\r\nA dependency is down or busy.",
               "originalRequest": {
                 "url": {
@@ -3430,7 +3430,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3468,13 +3468,13 @@
             {
               "listen": "test",
               "script": {
-                "id": "b2b6e1d5-f4bb-49fc-a6b7-de0bad7c0b07",
+                "id": "39ad4ee9-6635-4021-9e4e-4f09786ca379",
                 "type": "text/javascript",
                 "exec": [
                   "// Validate status 2xx \npm.test(\"[GET]::/carriers/:carrierId - Status code is 2xx\", function () {\n   pm.response.to.be.success;\n});\n",
                   "// Validate if response header has matching content-type\npm.test(\"[GET]::/carriers/:carrierId - Content-Type is application/json\", function () {\n   pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\n});\n",
                   "// Validate if response has JSON Body \npm.test(\"[GET]::/carriers/:carrierId - Response has JSON Body\", function () {\n    pm.response.to.have.jsonBody();\n});\n",
-                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Carrier configured for the store.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"logo\",\"isBroker\",\"serviceTypes\",\"paymentMethods\",\"storeDefaults\",\"quotable\",\"countries\",\"allocationTime\",\"cancelable\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier. Use it as the `carrierId` of a Delivery.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"logo\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier logo. It can be a large value, so check its size before storing or displaying it.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery.\"},\"serviceTypes\":{\"type\":\"array\",\"description\":\"Service types supported by the carrier, such as `NATIONAL`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Service type.\"}},\"paymentMethods\":{\"type\":\"array\",\"description\":\"Payment methods supported by the carrier, such as `CREDIT`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Payment method.\"}},\"storeDefaults\":{\"type\":\"array\",\"description\":\"Default service type and payment method combinations configured by the store for this carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Default combination of service type and payment method.\",\"additionalProperties\":false,\"required\":[\"serviceType\",\"paymentMethod\"],\"properties\":{\"serviceType\":{\"type\":\"string\",\"description\":\"Default service type.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Default payment method.\"}}}},\"quotable\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`.\"},\"countries\":{\"type\":\"array\",\"description\":\"Countries served by the carrier, such as `USA`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Country code.\"}},\"allocationTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Allocation time configured for the carrier.\"},\"cancelable\":{\"type\":[\"boolean\",\"null\"],\"description\":\"Indicates whether services of this carrier can be canceled.\"}}}\n\n// Validate if response matches JSON schema \npm.test(\"[GET]::/carriers/:carrierId - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
+                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Carrier configured for the store.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"logo\",\"isBroker\",\"serviceTypes\",\"paymentMethods\",\"storeDefaults\",\"quotable\",\"countries\",\"allocationTime\",\"cancelable\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier. Use it as the `carrierId` of a Delivery.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"logo\":{\"type\":[\"string\",\"null\"],\"description\":\"Carrier logo. It can be a large value, so check its size before storing or displaying it.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier is a broker, which sends the order to one of its sub carriers. When `true`, quote the carrier to get the `createFields` required to create a Delivery.\"},\"serviceTypes\":{\"type\":\"array\",\"description\":\"Service types supported by the carrier, for example, `NATIONAL`, `INTERNATIONAL`, `EXPRESS`, or `SPECIALIZED`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Service type.\"}},\"paymentMethods\":{\"type\":\"array\",\"description\":\"Payment methods supported by the carrier, for example, `CREDIT`, `CASH_ON_DELIVERY`, `ONLINE`, `PIN_PAD`, or `OTHER`. The default payment method of a created service is `ONLINE`.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"Payment method.\"}},\"storeDefaults\":{\"type\":\"array\",\"description\":\"Default service type and payment method combinations configured by the store for this carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Default combination of service type and payment method.\",\"additionalProperties\":false,\"required\":[\"serviceType\",\"paymentMethod\"],\"properties\":{\"serviceType\":{\"type\":\"string\",\"description\":\"Default service type.\"},\"paymentMethod\":{\"type\":[\"string\",\"null\"],\"description\":\"Default payment method.\"}}}},\"quotable\":{\"type\":\"boolean\",\"description\":\"Indicates whether the carrier has a rate endpoint for this store. When `false`, a quote returns `400` with `TRP0047B`.\"},\"countries\":{\"type\":\"array\",\"description\":\"Countries served by the carrier, as ISO 3166-1 alpha-3 codes, such as `USA`. An empty array means the carrier serves any country.\",\"maxItems\":100,\"items\":{\"type\":\"string\",\"description\":\"ISO 3166-1 alpha-3 country code.\"}},\"allocationTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Time window, in minutes, before `sender.pickupDate` in which the platform sends the service to the carrier. When `null`, the service is sent to the carrier as soon as it is created.\"},\"cancelable\":{\"type\":[\"boolean\",\"null\"],\"description\":\"Indicates whether services of this carrier can be canceled. This API has no cancellation endpoint, so this field is informational.\"}}}\n\n// Validate if response matches JSON schema \npm.test(\"[GET]::/carriers/:carrierId - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
                 ]
               }
             }
@@ -3484,12 +3484,12 @@
           }
         },
         {
-          "id": "b42a7ea4-70f0-4589-86cb-83b9aa555d5a",
+          "id": "85a86265-b9c4-4182-a6c6-29ae396429a9",
           "name": "Quote carrier for order",
           "request": {
             "name": "Quote carrier for order",
             "description": {
-              "content": "Requests the rates of a carrier for an OMS order. Send `orderId` in the body and don't send `carrierId`, because the carrier comes from the path.\r\n\r\nEach option in the response has a `createFields` object:\r\n\r\n- **Broker carrier:** `createFields` contains `metaData.carrier`. Copy it as is, without editing, into the `metaData` of the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request.\r\n- **Direct carrier:** `createFields` can contain `carrierServiceType` when the rated service matches a service type of the carrier. A direct carrier doesn't require a quote to create a Delivery.\r\n\r\nPickup orders return `400` with `TRP0036B`. To create a Pickup, use the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) endpoint without `carrierId`.\r\n\r\n## Carrier errors\r\n\r\nA carrier `4xx` error other than `401` and `403` is returned with the same status code and only the carrier `code`, `message`, and `type`. A carrier `401`, `403`, or `5xx` error, a timeout, a network error, or a token failure returns `502` with `TRP0048E`.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from an API key created by an Admin user in **Tracking settings > Integration > API Key**. To use the `X-PNP-Account` header, the key must belong to an Admin user of the main account.",
+              "content": "Requests the rates of a carrier for an OMS order. Send `orderId` in the body and don't send `carrierId`, because the carrier comes from the path.\r\n\r\nEach option in the response has a `createFields` object:\r\n\r\n- **Broker carrier:** `createFields` contains `metaData.carrier`. Copy it as is, without editing, into the `metaData` of the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request. The `createFields` object is limited to 50 KB.\r\n- **Direct carrier:** `createFields` can contain `carrierServiceType` when the rated service matches a service type of the carrier. A direct carrier doesn't require a quote to create a Delivery.\r\n\r\nPickup orders return `400` with `TRP0036B`. To create a Pickup, use the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) endpoint without `carrierId`.\r\n\r\n## Carrier errors\r\n\r\nA carrier `4xx` error other than `401` and `403` is returned with the same status code and only the carrier `code`, `message`, and `type`. These codes are defined by each carrier. A carrier `401`, `403`, or `5xx` error, a timeout, a network error, or a token failure returns `502` with `TRP0048E`. Messages of carrier errors may be localized according to the `Accept-Language` header.\r\n\r\n## Permissions\r\n\r\nThis endpoint doesn't require [License Manager resources](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3). It requires a JWT generated from the API key of a user with the **Owner (Admin Super)** or **Fulfillment admin** [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) in the VTEX Admin. To use the `X-PNP-Account` header, the key must belong to a user with one of these roles in the main account.",
               "type": "text/plain"
             },
             "url": {
@@ -3546,7 +3546,7 @@
               {
                 "disabled": true,
                 "description": {
-                  "content": "Language of the error `message` text. Error codes don't change.",
+                  "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                   "type": "text/plain"
                 },
                 "key": "Accept-Language",
@@ -3578,7 +3578,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "219dfd0d-f601-40a8-9cd3-fff279ec8b16",
+              "id": "ae48827b-c326-4b13-827a-cb361c9bc864",
               "name": "OK",
               "originalRequest": {
                 "url": {
@@ -3624,7 +3624,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3674,7 +3674,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "1112c7b5-79d6-4ffb-a8b0-04d95dddab06",
+              "id": "cae701f2-b6a9-4202-9191-d037b459abf4",
               "name": "Body doesn't match the request schema",
               "originalRequest": {
                 "url": {
@@ -3720,7 +3720,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3770,7 +3770,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "689f3432-0300-445f-bb60-acb74ac479a3",
+              "id": "30386abe-00b7-4028-b2eb-603e96733bb4",
               "name": "Pickup order",
               "originalRequest": {
                 "url": {
@@ -3816,7 +3816,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3866,7 +3866,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "f99a62ab-e870-4619-aa83-fcb45f041f1b",
+              "id": "b14024d0-6200-46e6-b170-f8de1908e9ec",
               "name": "Missing token",
               "originalRequest": {
                 "url": {
@@ -3912,7 +3912,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -3962,7 +3962,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "947b198d-dccf-4e69-9070-cea9ad1540cc",
+              "id": "0e5c4760-8c46-4fc5-b0f0-da2505af175d",
               "name": "Expired token",
               "originalRequest": {
                 "url": {
@@ -4008,7 +4008,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4058,7 +4058,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "e139e71f-3643-4d88-b198-f46e14d84b83",
+              "id": "44a8592a-0ee7-41f6-b017-b745b7b011dd",
               "name": "Forbidden\r\n\r\nThe key or the account cannot perform this request.",
               "originalRequest": {
                 "url": {
@@ -4104,7 +4104,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4147,14 +4147,14 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"code\": \"TRP0030B\",\n  \"message\": \"The seller does not match the account of the key.\"\n}",
+              "body": "{\n  \"code\": \"TRP0030B\",\n  \"message\": \"The seller does not match the account of the request\"\n}",
               "cookie": []
             },
             {
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "48f4e1bd-ec3b-49ff-a333-ab46712fafdf",
+              "id": "159425a0-f466-4daf-a532-ff3fa85e9784",
               "name": "Order not found",
               "originalRequest": {
                 "url": {
@@ -4200,7 +4200,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4250,7 +4250,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "861249dc-0866-4d6f-9aa4-f2d3527235a9",
+              "id": "8fab127c-198c-46d4-81e0-b386a6c5ef2b",
               "name": "Carrier not available",
               "originalRequest": {
                 "url": {
@@ -4296,7 +4296,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4346,7 +4346,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "75b18938-1460-42a8-a693-b0f94be3b7de",
+              "id": "555c2f1b-a4f7-45a6-a59b-1a5e858e19c6",
               "name": "Order couldn't be read",
               "originalRequest": {
                 "url": {
@@ -4392,7 +4392,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4442,7 +4442,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "053f42dd-7963-4342-bb47-8fd551bc9b89",
+              "id": "4ecbf36b-fd76-44d8-9e09-548a34dd3997",
               "name": "Carrier returned an error",
               "originalRequest": {
                 "url": {
@@ -4488,7 +4488,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4538,7 +4538,7 @@
               "_": {
                 "postman_previewlanguage": "json"
               },
-              "id": "28ea12b2-4733-4447-b0c6-d168fbb379a0",
+              "id": "f2829491-6904-4f16-8ba7-adc7369db71a",
               "name": "Service Unavailable\r\n\r\nThe service is busy or a dependency is down.",
               "originalRequest": {
                 "url": {
@@ -4584,7 +4584,7 @@
                   {
                     "disabled": true,
                     "description": {
-                      "content": "Language of the error `message` text. Error codes don't change.",
+                      "content": "Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`.",
                       "type": "text/plain"
                     },
                     "key": "Accept-Language",
@@ -4635,13 +4635,13 @@
             {
               "listen": "test",
               "script": {
-                "id": "463c7980-7803-4390-ba05-a909667f742c",
+                "id": "99601e54-bbca-4d7f-b149-a278c7d8988b",
                 "type": "text/javascript",
                 "exec": [
                   "// Validate status 2xx \npm.test(\"[POST]::/carriers/:carrierId/rates - Status code is 2xx\", function () {\n   pm.response.to.be.success;\n});\n",
                   "// Validate if response header has matching content-type\npm.test(\"[POST]::/carriers/:carrierId/rates - Content-Type is application/json\", function () {\n   pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\n});\n",
                   "// Validate if response has JSON Body \npm.test(\"[POST]::/carriers/:carrierId/rates - Response has JSON Body\", function () {\n    pm.response.to.have.jsonBody();\n});\n",
-                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Quote of a carrier for an order.\",\"additionalProperties\":false,\"required\":[\"carrierId\",\"isBroker\",\"quotedAt\",\"options\"],\"properties\":{\"carrierId\":{\"type\":\"string\",\"description\":\"Identifier of the quoted carrier.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the quoted carrier is a broker.\"},\"quotedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"Date and time of the quote.\"},\"options\":{\"type\":\"array\",\"description\":\"Shipping options returned by the carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Shipping option.\",\"additionalProperties\":false,\"required\":[\"carrier\",\"service\",\"price\",\"insurancePrice\",\"transitTime\",\"shippingEstimatedDate\",\"createFields\"],\"properties\":{\"carrier\":{\"type\":\"object\",\"description\":\"Carrier of the option. For a broker, this is the sub carrier.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"image\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"image\":{\"type\":[\"object\",\"null\"],\"description\":\"Carrier image.\",\"additionalProperties\":false,\"required\":[\"content\",\"type\"],\"properties\":{\"content\":{\"type\":\"string\",\"description\":\"Image content, as a Base64 string or a URL, according to `type`.\"},\"type\":{\"type\":\"string\",\"description\":\"Format of the image content.\",\"enum\":[\"BASE64\",\"URL\"]}}}}},\"service\":{\"type\":\"object\",\"description\":\"Rated service.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"description\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Service identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Service name.\"},\"description\":{\"type\":[\"string\",\"null\"],\"description\":\"Service description.\"}}},\"price\":{\"type\":[\"object\",\"null\"],\"description\":\"Shipping price.\",\"additionalProperties\":false,\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"Currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Price value.\"}}},\"insurancePrice\":{\"type\":[\"object\",\"null\"],\"description\":\"Insurance price.\",\"additionalProperties\":false,\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"Currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Price value.\"}}},\"transitTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Transit time estimated by the carrier.\"},\"shippingEstimatedDate\":{\"type\":[\"string\",\"null\"],\"description\":\"Estimated shipping date.\"},\"createFields\":{\"type\":[\"object\",\"null\"],\"description\":\"Fields to copy into the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request. It's empty when there is no match.\",\"oneOf\":[{\"title\":\"Broker selection\",\"description\":\"Returned for a broker carrier. Copy `metaData` as is into the create request.\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"metaData\"],\"properties\":{\"metaData\":{\"type\":\"object\",\"description\":\"Broker metadata to copy into the `metaData` of the create request.\",\"required\":[\"carrier\"],\"properties\":{\"carrier\":{\"type\":\"object\",\"description\":\"Opaque broker selection. Copy it as is.\"}}}}},{\"title\":\"Direct carrier service type\",\"description\":\"Returned for a direct carrier when the rated service matches a service type of the carrier.\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"carrierServiceType\"],\"properties\":{\"carrierServiceType\":{\"type\":\"string\",\"description\":\"Service type of the carrier to copy into the create request.\"}}},{\"title\":\"No match\",\"description\":\"Empty object returned when there is no match.\",\"type\":\"object\",\"maxProperties\":0}]}}}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[POST]::/carriers/:carrierId/rates - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
+                  "// Response Validation\nconst schema = {\"type\":\"object\",\"description\":\"Quote of a carrier for an order.\",\"additionalProperties\":false,\"required\":[\"carrierId\",\"isBroker\",\"quotedAt\",\"options\"],\"properties\":{\"carrierId\":{\"type\":\"string\",\"description\":\"Identifier of the quoted carrier.\"},\"isBroker\":{\"type\":\"boolean\",\"description\":\"Indicates whether the quoted carrier is a broker.\"},\"quotedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"description\":\"Date and time of the quote.\"},\"options\":{\"type\":\"array\",\"description\":\"Shipping options returned by the carrier.\",\"maxItems\":100,\"items\":{\"type\":\"object\",\"description\":\"Shipping option.\",\"additionalProperties\":false,\"required\":[\"carrier\",\"service\",\"price\",\"insurancePrice\",\"transitTime\",\"shippingEstimatedDate\",\"createFields\"],\"properties\":{\"carrier\":{\"type\":\"object\",\"description\":\"Carrier of the option. For a broker, this is the sub carrier.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"image\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Carrier identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Carrier name.\"},\"image\":{\"type\":[\"object\",\"null\"],\"description\":\"Carrier image.\",\"additionalProperties\":false,\"required\":[\"content\",\"type\"],\"properties\":{\"content\":{\"type\":\"string\",\"description\":\"Image content, as a Base64 string or a URL, according to `type`.\"},\"type\":{\"type\":\"string\",\"description\":\"Format of the image content.\",\"enum\":[\"BASE64\",\"URL\"]}}}}},\"service\":{\"type\":\"object\",\"description\":\"Rated service.\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"description\"],\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"Service identifier.\"},\"name\":{\"type\":\"string\",\"description\":\"Service name.\"},\"description\":{\"type\":[\"string\",\"null\"],\"description\":\"Service description.\"}}},\"price\":{\"type\":[\"object\",\"null\"],\"description\":\"Shipping price.\",\"additionalProperties\":false,\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"ISO currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Amount as returned by the carrier.\"}}},\"insurancePrice\":{\"type\":[\"object\",\"null\"],\"description\":\"Insurance price.\",\"additionalProperties\":false,\"required\":[\"currency\",\"value\"],\"properties\":{\"currency\":{\"type\":\"string\",\"description\":\"ISO currency code, such as `USD`.\"},\"value\":{\"type\":\"number\",\"description\":\"Amount as returned by the carrier.\"}}},\"transitTime\":{\"type\":[\"number\",\"null\"],\"description\":\"Transit time estimated by the carrier, in minutes.\"},\"shippingEstimatedDate\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\",\"description\":\"Estimated shipping date in ISO 8601 format.\"},\"createFields\":{\"type\":[\"object\",\"null\"],\"description\":\"Fields to copy into the [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments) request. It's empty when there is no match. The object is limited to 50 KB.\",\"oneOf\":[{\"title\":\"Broker selection\",\"description\":\"Returned for a broker carrier. Copy `metaData` as is into the create request.\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"metaData\"],\"properties\":{\"metaData\":{\"type\":\"object\",\"description\":\"Broker metadata to copy into the `metaData` of the create request.\",\"required\":[\"carrier\"],\"properties\":{\"carrier\":{\"type\":\"object\",\"description\":\"Opaque broker selection. Copy it as is.\"}}}}},{\"title\":\"Direct carrier service type\",\"description\":\"Returned for a direct carrier when the rated service matches a service type of the carrier.\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"carrierServiceType\"],\"properties\":{\"carrierServiceType\":{\"type\":\"string\",\"description\":\"Service type of the carrier to copy into the create request.\"}}},{\"title\":\"No match\",\"description\":\"Empty object returned when there is no match.\",\"type\":\"object\",\"maxProperties\":0}]}}}}}}\n\n// Validate if response matches JSON schema \npm.test(\"[POST]::/carriers/:carrierId/rates - Schema is valid\", function() {\n    pm.response.to.have.jsonSchema(schema,{unknownFormats: [\"int32\", \"int64\", \"float\", \"double\"]});\n});\n"
                 ]
               }
             }
@@ -4673,7 +4673,7 @@
     }
   ],
   "info": {
-    "_postman_id": "5ee04dd3-d645-40d3-89cc-0b6c5ff31deb",
+    "_postman_id": "780360e7-6323-4828-9a9f-5be9559a61d5",
     "name": "Pick and Pack Headless Shipment API",
     "version": {
       "raw": "1.0.0",
@@ -4686,7 +4686,7 @@
     },
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {
-      "content": "The Pick and Pack Headless Shipment API allows stores that don't have Pick and Pack installed to create a Delivery or a Pickup for an OMS order. You can also list and read the carriers configured for the store, quote a carrier for an order, and act on behalf of a franchise child store.\r\n\r\nThe service type is defined by the OMS order: an order marked for store pickup creates a Pickup, and any other order creates a Delivery. Creating a service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n>⚠️ This API is only for stores without Pick and Pack installed. If Pick and Pack is installed on the store, every request returns `400` with the `TRP0031B` code. In this case, use the [Pick and Pack API](https://developers.vtex.com/docs/api-reference/pick-and-pack-api) instead.\r\n\r\n## Before you start\r\n\r\nTo use this API, you need:\r\n\r\n- An Admin user of the store, to create the API key.\r\n- The Tracking app set up for the store, with complete settings. Alternatively, send the `sender` data in each create request.\r\n- An OMS order to ship.\r\n\r\n## Authentication\r\n\r\n1. Sign in to the Admin as an Admin user and go to **Tracking settings > Integration > API Key**. This option is only displayed to Admin users of stores without Pick and Pack. Create the key and store it securely. Never expose it in a browser, a mobile app, or a public repository.\r\n2. Send the API key to the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint. The response contains a JSON Web Token (JWT).\r\n3. Send the JWT in the `Authorization` header of every request, with or without the `Bearer ` prefix.\r\n\r\nThe token expires after 15 minutes. When a request returns `401` with the `SHR0004B` code, generate a new token and send the request again.\r\n\r\n## Typical flow\r\n\r\n1. [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers) to find the `id` of the carrier you want to use for a Delivery.\r\n2. If the carrier is a broker (`isBroker` is `true`), [quote the carrier for the order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) and copy the `createFields` of the selected option.\r\n3. [Create the Delivery or Pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments). For a broker, send the copied `createFields` in `metaData`. For a Pickup, don't send `carrierId`.\r\n4. Store the `id` of the created shipment and retrieve it later with the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API.\r\n\r\n## Franchise accounts\r\n\r\nA franchise owner can use a single API key of the main account to act on behalf of a franchise child store, which is a white label seller account of the main account. To do so, send the child store account name in the `X-PNP-Account` header. These rules apply:\r\n\r\n- Only an `Admin` key of the main account can use the header.\r\n- The child store must be a VTEX account whose parent is the main account. Otherwise, the request returns `403` with the `TRP0049B` code.\r\n- The create request records the account that made the call.\r\n\r\nWithout the header, the request acts on behalf of the store that owns the key.\r\n\r\n## Errors and retries\r\n\r\nEach error response has a `code`, a `message`, and, in some cases, a `data` object. Always use `code` to handle errors, never `message`, because messages follow the `Accept-Language` header and may change. A `400` response without `code` means the request body doesn't match the request schema.\r\n\r\n- After a timeout or a `502` response with `TRP0044E`, send the same create request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n- After `TRP0032E`, `TRP0034E`, `TRP0043E`, `TRP0050E`, or a `429` response from the gateway, retry with exponential backoff.\r\n- Requests can take up to 30 seconds. Set your client timeout above that to avoid creating duplicate requests.\r\n- Don't retry `400`, `403`, or `404` responses without changing the request.\r\n\r\nThe platform doesn't publish rate limits. Keep a reasonable request rate and back off when you receive `429`.\r\n\r\n## Index\r\n\r\n### Shipments\r\n\r\n- ``POST`` [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments)\r\n\r\n### Carriers\r\n\r\n- ``GET`` [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers)\r\n- ``GET`` [Get carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers/-carrierId-)\r\n- ``POST`` [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates)\r\n\r\n## Common parameters\r\n\r\n| Parameter name | Description | Type |\r\n| - | - | - |\r\n| `Authorization` | JWT generated by the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint, with or without the `Bearer ` prefix. Expires after 15 minutes. | Authentication header. |\r\n| `X-PNP-Account` | Account name of a franchise child store to act on its behalf. Only an `Admin` key of the main account can use it. | Header. Optional. |\r\n| `Accept-Language` | Language of the error `message` text. Error codes don't change. | Header. Optional. |",
+      "content": "The Pick and Pack Headless Shipment API allows stores that don't have Pick and Pack installed to create a Delivery or a Pickup for an OMS order. You can also list and read the carriers configured for the store, quote a carrier for an order, and act on behalf of a franchise child store.\r\n\r\nThe service type is defined by the OMS order: an order marked for store pickup creates a Pickup, and any other order creates a Delivery. Creating a service doesn't update the OMS. To update the tracking information in the OMS, the order must be invoiced.\r\n\r\n>⚠️ This API is only for stores without Pick and Pack installed. If Pick and Pack is installed on the store, every request returns `400` with the `TRP0031B` code. In this case, use the [Pick and Pack API](https://developers.vtex.com/docs/api-reference/pick-and-pack-api) instead.\r\n\r\n## Before you start\r\n\r\nTo use this API, you need:\r\n\r\n- A user with the **Owner (Admin Super)** or **Fulfillment admin** [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) in the VTEX Admin, to create the API key.\r\n- The Tracking app set up for the store, with complete settings. Alternatively, send the `sender` data in each create request.\r\n- To create Pickups, the platform manual carrier enabled for the store in **Tracking > Carriers**. Otherwise, Pickup requests return `400` with `TRP0002E` or `TRP0021B`.\r\n- An OMS order to ship.\r\n\r\n## Authentication\r\n\r\n1. Sign in to the Admin with one of the roles above and go to **Tracking settings > Integration > API Key**. This option is only displayed in stores without Pick and Pack. The key belongs to your user, so it's the same key displayed in **Pick and Pack > Settings > Integration > API Key** in stores with Pick and Pack installed. Store the key securely and never expose it in a browser, a mobile app, or a public repository.\r\n2. Send the API key to the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint. The response contains a JSON Web Token (JWT).\r\n3. Send the JWT in the `Authorization` header of every request, with or without the `Bearer ` prefix.\r\n\r\nThe token expires after 15 minutes. The authentication errors are:\r\n\r\n| Code | Status | Description |\r\n| - | - | - |\r\n| `SHR0003B` | `401` | The token is missing or invalid. |\r\n| `SHR0004B` | `401` | The token has expired. Generate a new token and send the request again. |\r\n| `SHR0005B` | `401` | The account of the token isn't one of the stores of the user. |\r\n| `SHR0006B` | `401` | The account wasn't found in VTEX. |\r\n| `SHR0008B` | `401` | The seller list couldn't be retrieved. |\r\n\r\nAn unexpected failure during authentication returns `500` with only a `message` field.\r\n\r\n## Typical flow\r\n\r\n1. [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers) to find the `id` of the carrier you want to use for a Delivery.\r\n2. If the carrier is a broker (`isBroker` is `true`), [quote the carrier for the order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates) and copy the `createFields` of the selected option.\r\n3. [Create the Delivery or Pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments). For a broker, send the copied `createFields` in `metaData`. For a Pickup, don't send `carrierId`.\r\n4. Store the `id` of the created shipment and retrieve it later with the [Get shipment by shipment ID](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#get-/shipments/-shipmentId-) endpoint of the Pick and Pack API.\r\n\r\n## Franchise accounts\r\n\r\nA franchise owner can use a single API key of the main account to act on behalf of a franchise child store, which is a white label seller account of the main account. To do so, send the child store account name in the `X-PNP-Account` header. These rules apply:\r\n\r\n- Only the key of a user with the **Owner (Admin Super)** or **Fulfillment admin** role in the main account can use the header.\r\n- The child store must be a VTEX account whose parent is the main account. Otherwise, the request returns `403` with the `TRP0049B` code.\r\n- The create request records the account that made the call.\r\n\r\nWithout the header, the request acts on behalf of the store that owns the key.\r\n\r\n## Errors and retries\r\n\r\nErrors returned by this API have a `code`, a `message`, a `type` with the `business` value, a `date`, a `requestId`, and, in some cases, a `data` object. Always use `code` to handle errors, never `message`. Messages of this API are in English and may change. Messages of errors returned by the carrier or the tracking service may be localized according to the `Accept-Language` header. A `400` response without `code` means the request body doesn't match the request schema.\r\n\r\n- After a timeout or a `502` response with `TRP0044E`, send the same create request again. If the first request created the service, the retry returns `409` with `TRP0039B` and the existing `data.serviceId`. Store that ID and stop retrying.\r\n- After `TRP0032E`, `TRP0034E`, `TRP0043E`, `TRP0050E`, or a `429` response from the gateway, retry with exponential backoff.\r\n- Requests can take up to 30 seconds. Set your client timeout above that to avoid creating duplicate requests.\r\n- Don't retry `400`, `403`, or `404` responses without changing the request.\r\n\r\nThe API gateway applies a request rate limit shared across all accounts, with no limits per API key. When the limit is exceeded, requests return `429`. Keep a reasonable request rate and back off when you receive `429`.\r\n\r\n## Index\r\n\r\n### Shipments\r\n\r\n- ``POST`` [Create delivery or pickup](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/shipments)\r\n\r\n### Carriers\r\n\r\n- ``GET`` [List carriers](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers)\r\n- ``GET`` [Get carrier](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#get-/carriers/-carrierId-)\r\n- ``POST`` [Quote carrier for order](https://developers.vtex.com/docs/api-reference/pick-and-pack-headless-shipment-api#post-/carriers/-carrierId-/rates)\r\n\r\n## Common parameters\r\n\r\n| Parameter name | Description | Type |\r\n| - | - | - |\r\n| `Authorization` | JWT generated by the [Generate JWT token](https://developers.vtex.com/docs/api-reference/pick-and-pack-api#post-/token) endpoint, with or without the `Bearer ` prefix. Expires after 15 minutes. | Authentication header. |\r\n| `X-PNP-Account` | Account name of a franchise child store to act on its behalf. Only the key of a user with the **Owner (Admin Super)** or **Fulfillment admin** role in the main account can use it. | Header. Optional. |\r\n| `Accept-Language` | Language of messages of errors returned by the carrier or the tracking service. Messages of this API are always in English. The default value is `en`. | Header. Optional. |",
       "type": "text/plain"
     }
   }
