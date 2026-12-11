@@ -5165,6 +5165,653 @@
                 }
             }
         },
+        "/report/ntb/advertiser": {
+            "servers": [
+                {
+                    "url": "https://api-retail-media.newtail.com.br",
+                    "description": "VTEX Ads server."
+                }
+            ],
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get advertiser new-to-brand report",
+                "description": "Returns the New to Brand (NTB) metrics of the authenticated advertiser: how many buyers of the advertiser's brands, and how much revenue, came from customers who had not bought the brand in the previous `lookback_months` months.\r\n\r\nWithout `publisher_id`, the response has two sets, like the cards in the advertiser dashboard:\r\n\r\n- `new_to_brand_*`: all purchases of the brand, with each buyer counted once across publishers.\r\n- `new_to_brand_attributed_*`: only purchases attributed to ads. This set has its own snapshot and window, described by the `new_to_brand_attributed_checkpoint_date`, `new_to_brand_attributed_pivot_start_at` and `new_to_brand_attributed_pivot_end_at` fields.\r\n\r\nWith `publisher_id`, `new_to_brand_*` holds only that publisher's numbers, and the attributed set (`new_to_brand_attributed_*` and `ntb_attributed_brands`) is returned as `null`. A publisher that `GET /report/ntb/publishers` does not return gets `null` in every field.\r\n\r\n>ℹ️ Each value refers to a 30-day window that ends on `checkpoint_date` (`pivot_start_at` to `pivot_end_at`), not to a date range of the request. The advertiser values deduplicate buyers across publishers and include purchases no campaign was credited for, so they are not the sum of the campaign, publisher or ad values and must not be compared with them.\r\n\r\n>ℹ️ A field is `null` when there is no measure (no brands registered, no snapshot in the window). `0` means no buyer was new to the brand.\r\n\r\n>⚠️ Available only to advertiser accounts with New to Brand metrics enabled. This endpoint is limited to 100 requests per minute per account. Exceeding the limit returns `429 Too Many Requests`.\r\n\r\n## Permissions\r\n\r\nThis endpoint does not require [License Manager resources](https://help.vtex.com/docs/tutorials/license-manager-resources).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbLookbackMonths"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbReferenceDate"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK\n\nReport returned successfully.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NtbAdvertiserResult"
+                                },
+                                "example": {
+                                    "checkpoint_date": "2026-11-25",
+                                    "pivot_start_at": "2026-10-26T00:00:00.000Z",
+                                    "pivot_end_at": "2026-11-25T00:00:00.000Z",
+                                    "new_to_brand_customers": 50,
+                                    "new_to_brand_revenue": 500,
+                                    "new_to_brand_customers_percent": 33.33,
+                                    "new_to_brand_revenue_percent": 33.33,
+                                    "ntb_brands": [
+                                        {
+                                            "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                            "brand": "Brand A",
+                                            "new_to_brand_customers": 50,
+                                            "new_to_brand_revenue": 500,
+                                            "new_to_brand_customers_percent": 33.33,
+                                            "new_to_brand_revenue_percent": 33.33
+                                        }
+                                    ],
+                                    "new_to_brand_attributed_checkpoint_date": "2026-11-25",
+                                    "new_to_brand_attributed_pivot_start_at": "2026-10-26T00:00:00.000Z",
+                                    "new_to_brand_attributed_pivot_end_at": "2026-11-25T00:00:00.000Z",
+                                    "new_to_brand_attributed_customers": 35,
+                                    "new_to_brand_attributed_revenue": 350,
+                                    "new_to_brand_attributed_customers_percent": 43.75,
+                                    "new_to_brand_attributed_revenue_percent": 43.75,
+                                    "ntb_attributed_brands": [
+                                        {
+                                            "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                            "brand": "Brand A",
+                                            "new_to_brand_customers": 35,
+                                            "new_to_brand_revenue": 350,
+                                            "new_to_brand_customers_percent": 43.75,
+                                            "new_to_brand_revenue_percent": 43.75
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/NtbUnauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/NtbForbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/NtbUnprocessableEntity"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/NtbTooManyRequests"
+                    }
+                }
+            }
+        },
+        "/report/ntb/campaigns": {
+            "servers": [
+                {
+                    "url": "https://api-retail-media.newtail.com.br",
+                    "description": "VTEX Ads server."
+                }
+            ],
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get campaigns new-to-brand report",
+                "description": "Returns one row per campaign of the authenticated advertiser with New to Brand (NTB) metrics, ordered by `new_to_brand_customers` (highest first, `null` last, ties ordered by id). The list is paginated with `page`, `quantity`, and `count`, like the other report lists. Use `campaign_ids` and `publisher_ids` to get only some rows, such as the rows of a page of another report.\r\n\r\nCampaign values count only purchases attributed directly to the campaign, so they do not add up to the advertiser values returned by `GET /report/ntb/advertiser`.\r\n\r\n>ℹ️ Each value refers to a 30-day window that ends on `checkpoint_date` (`pivot_start_at` to `pivot_end_at`). A field is `null` when there is no measure. When a campaign runs on more than one publisher, `checkpoint_date` is the most recent snapshot among them, so part of the value can come from an older snapshot. Deleted campaigns are not returned. For non white-label accounts, campaigns of private publishers are not returned.\r\n\r\n>⚠️ Available only to advertiser accounts with New to Brand metrics enabled. This endpoint is limited to 100 requests per minute per account. Exceeding the limit returns `429 Too Many Requests`.\r\n\r\n## Permissions\r\n\r\nThis endpoint does not require [License Manager resources](https://help.vtex.com/docs/tutorials/license-manager-resources).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbLookbackMonths"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbReferenceDate"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCampaignId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCampaignIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbQuantity"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCount"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK\n\nReport returned successfully.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Paginated response",
+                                            "description": "Returned by default or when `count=true`.",
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/NtbPagination"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "description": "Rows of the page.",
+                                                    "properties": {
+                                                        "data": {
+                                                            "type": "array",
+                                                            "description": "One item per campaign.",
+                                                            "items": {
+                                                                "$ref": "#/components/schemas/NtbCampaignRow"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "title": "List",
+                                            "type": "array",
+                                            "description": "Returned when `count=false`. One item per campaign.",
+                                            "items": {
+                                                "$ref": "#/components/schemas/NtbCampaignRow"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "total": 1,
+                                    "pages": 1,
+                                    "currentPage": 1,
+                                    "data": [
+                                        {
+                                            "campaign_id": "0b7f6d4e-2f3a-4c1b-9a8e-5d6c7b8a9f01",
+                                            "checkpoint_date": "2026-11-25",
+                                            "pivot_start_at": "2026-10-26T00:00:00.000Z",
+                                            "pivot_end_at": "2026-11-25T00:00:00.000Z",
+                                            "new_to_brand_customers": 12,
+                                            "new_to_brand_revenue": 180,
+                                            "new_to_brand_customers_percent": 40,
+                                            "new_to_brand_revenue_percent": 36,
+                                            "ntb_brands": [
+                                                {
+                                                    "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                                    "brand": "Brand A",
+                                                    "new_to_brand_customers": 12,
+                                                    "new_to_brand_revenue": 180,
+                                                    "new_to_brand_customers_percent": 40,
+                                                    "new_to_brand_revenue_percent": 36
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/NtbUnauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/NtbForbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/NtbUnprocessableEntity"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/NtbTooManyRequests"
+                    }
+                }
+            }
+        },
+        "/report/ntb/publishers": {
+            "servers": [
+                {
+                    "url": "https://api-retail-media.newtail.com.br",
+                    "description": "VTEX Ads server."
+                }
+            ],
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get publishers new-to-brand report",
+                "description": "Returns one row per publisher linked to the authenticated advertiser, plus the VTEX Ads Network row (the one whose `publisher_id` is the ID of the VTEX Ads Network publisher), with New to Brand (NTB) metrics, ordered by `new_to_brand_customers` (highest first, `null` last, ties ordered by id). The list is paginated with `page`, `quantity`, and `count`, like the other report lists. Use `publisher_ids` to get only some rows, such as the rows of a page of another report.\r\n\r\nPublisher values count only purchases attributed directly to the advertiser's campaigns on that publisher, so they do not add up to the advertiser values returned by `GET /report/ntb/advertiser`.\r\n\r\n>⚠️ The four `*_including_network` fields are experimental (early access) and may change without notice. They count purchases from both direct and VTEX Ads Network campaigns on the publisher, while the other fields count only direct campaigns. They are `null` in the VTEX Ads Network row and when there is no measure.\r\n\r\n>ℹ️ Each value refers to a 30-day window that ends on `checkpoint_date` (`pivot_start_at` to `pivot_end_at`). A field is `null` when there is no measure. For non white-label accounts, private publishers are not returned.\r\n\r\n>⚠️ Available only to advertiser accounts with New to Brand metrics enabled. This endpoint is limited to 100 requests per minute per account. Exceeding the limit returns `429 Too Many Requests`.\r\n\r\n## Permissions\r\n\r\nThis endpoint does not require [License Manager resources](https://help.vtex.com/docs/tutorials/license-manager-resources).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbLookbackMonths"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbReferenceDate"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbQuantity"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCount"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK\n\nReport returned successfully.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Paginated response",
+                                            "description": "Returned by default or when `count=true`.",
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/NtbPagination"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "description": "Rows of the page.",
+                                                    "properties": {
+                                                        "data": {
+                                                            "type": "array",
+                                                            "description": "One item per publisher.",
+                                                            "items": {
+                                                                "$ref": "#/components/schemas/NtbPublisherRow"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "title": "List",
+                                            "type": "array",
+                                            "description": "Returned when `count=false`. One item per publisher.",
+                                            "items": {
+                                                "$ref": "#/components/schemas/NtbPublisherRow"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "total": 1,
+                                    "pages": 1,
+                                    "currentPage": 1,
+                                    "data": [
+                                        {
+                                            "publisher_id": "9c1e2d3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f",
+                                            "checkpoint_date": "2026-11-25",
+                                            "pivot_start_at": "2026-10-26T00:00:00.000Z",
+                                            "pivot_end_at": "2026-11-25T00:00:00.000Z",
+                                            "new_to_brand_customers": 20,
+                                            "new_to_brand_revenue": 260,
+                                            "new_to_brand_customers_percent": 40,
+                                            "new_to_brand_revenue_percent": 37.14,
+                                            "new_to_brand_customers_including_network": 24,
+                                            "new_to_brand_revenue_including_network": 310,
+                                            "new_to_brand_customers_percent_including_network": 41.38,
+                                            "new_to_brand_revenue_percent_including_network": 38.75,
+                                            "ntb_brands": [
+                                                {
+                                                    "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                                    "brand": "Brand A",
+                                                    "new_to_brand_customers": 20,
+                                                    "new_to_brand_revenue": 260,
+                                                    "new_to_brand_customers_percent": 40,
+                                                    "new_to_brand_revenue_percent": 37.14
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/NtbUnauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/NtbForbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/NtbUnprocessableEntity"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/NtbTooManyRequests"
+                    }
+                }
+            }
+        },
+        "/report/ntb/ads": {
+            "servers": [
+                {
+                    "url": "https://api-retail-media.newtail.com.br",
+                    "description": "VTEX Ads server."
+                }
+            ],
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get ads new-to-brand report",
+                "description": "Returns one row per ad of the authenticated advertiser with New to Brand (NTB) metrics, ordered by `new_to_brand_customers` (highest first, `null` last, ties ordered by id). The list is paginated with `page`, `quantity`, and `count`, like the other report lists; use `campaign_id` to limit it to one campaign, or `ad_ids`, `campaign_ids`, and `publisher_ids` to get only some rows, such as the rows of a page of another report.\r\n\r\nAd values count only purchases attributed directly to the ad, so they do not add up to the advertiser values returned by `GET /report/ntb/advertiser`.\r\n\r\n>ℹ️ Each value refers to a 30-day window that ends on `checkpoint_date` (`pivot_start_at` to `pivot_end_at`). A field is `null` when there is no measure. Deleted ads and ads of deleted campaigns are not returned. When a campaign runs on more than one publisher, `checkpoint_date` is the most recent snapshot among them, so part of the value can come from an older snapshot. For non white-label accounts, ads of private publishers are not returned.\r\n\r\n>⚠️ Available only to advertiser accounts with New to Brand metrics enabled. This endpoint is limited to 100 requests per minute per account. Exceeding the limit returns `429 Too Many Requests`.\r\n\r\n## Permissions\r\n\r\nThis endpoint does not require [License Manager resources](https://help.vtex.com/docs/tutorials/license-manager-resources).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbLookbackMonths"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbReferenceDate"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbAdIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCampaignId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCampaignIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherIds"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbQuantity"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCount"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK\n\nReport returned successfully.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "title": "Paginated response",
+                                            "description": "Returned by default or when `count=true`.",
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/NtbPagination"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "description": "Rows of the page.",
+                                                    "properties": {
+                                                        "data": {
+                                                            "type": "array",
+                                                            "description": "One item per ad.",
+                                                            "items": {
+                                                                "$ref": "#/components/schemas/NtbAdRow"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "title": "List",
+                                            "type": "array",
+                                            "description": "Returned when `count=false`. One item per ad.",
+                                            "items": {
+                                                "$ref": "#/components/schemas/NtbAdRow"
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "total": 1,
+                                    "pages": 1,
+                                    "currentPage": 1,
+                                    "data": [
+                                        {
+                                            "campaign_id": "0b7f6d4e-2f3a-4c1b-9a8e-5d6c7b8a9f01",
+                                            "ad_id": "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d",
+                                            "checkpoint_date": "2026-11-25",
+                                            "pivot_start_at": "2026-10-26T00:00:00.000Z",
+                                            "pivot_end_at": "2026-11-25T00:00:00.000Z",
+                                            "new_to_brand_customers": 5,
+                                            "new_to_brand_revenue": 75,
+                                            "new_to_brand_customers_percent": 50,
+                                            "new_to_brand_revenue_percent": 46.88,
+                                            "ntb_brands": [
+                                                {
+                                                    "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                                    "brand": "Brand A",
+                                                    "new_to_brand_customers": 5,
+                                                    "new_to_brand_revenue": 75,
+                                                    "new_to_brand_customers_percent": 50,
+                                                    "new_to_brand_revenue_percent": 46.88
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/NtbUnauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/NtbForbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/NtbUnprocessableEntity"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/NtbTooManyRequests"
+                    }
+                }
+            }
+        },
+        "/report/ntb/history": {
+            "servers": [
+                {
+                    "url": "https://api-retail-media.newtail.com.br",
+                    "description": "VTEX Ads server."
+                }
+            ],
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get new-to-brand daily history",
+                "description": "Returns one point per day between `start_date` and `end_date`, in chronological order, with the New to Brand (NTB) metrics of the snapshot of that day. In the advertiser series, both sets (`new_to_brand_*` and `new_to_brand_attributed_*`) come from that day's snapshot and share the same `checkpoint_date`, `pivot_start_at` and `pivot_end_at`.\r\n\r\n- Without filters, the series is the advertiser's: each point has the same two sets as `GET /report/ntb/advertiser` (`new_to_brand_*` and `new_to_brand_attributed_*`).\r\n- With `campaign_id`, the series is the campaign's. With `publisher_id`, it is the publisher's. Both can be sent together when the campaign belongs to that publisher. In these cases the points do not include the attributed set (`new_to_brand_attributed_*` and `ntb_attributed_brands`).\r\n\r\n>ℹ️ Every point has its date in `day`. A day without a snapshot returns a point with every other field `null`. Each point adds up only the snapshots of that day, while the lists with `reference_date` use the latest snapshot of each row up to that date, so a point and a list of the same date can differ when a publisher has no snapshot on that day. Each value refers to a 30-day window that ends on `checkpoint_date` (`pivot_start_at` to `pivot_end_at`). For non white-label accounts, the series of a private publisher, or of a campaign of a private publisher, returns `null` values.\r\n\r\n>⚠️ Available only to advertiser accounts with New to Brand metrics enabled. This endpoint is limited to 100 requests per minute per account. Exceeding the limit returns `429 Too Many Requests`.\r\n\r\n## Permissions\r\n\r\nThis endpoint does not require [License Manager resources](https://help.vtex.com/docs/tutorials/license-manager-resources).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbLookbackMonths"
+                    },
+                    {
+                        "name": "start_date",
+                        "in": "query",
+                        "description": "First day of the series, in `YYYY-MM-DD` format (UTC). The interval can have at most 366 days.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-11-01"
+                        }
+                    },
+                    {
+                        "name": "end_date",
+                        "in": "query",
+                        "description": "Last day of the series, in `YYYY-MM-DD` format (UTC). Must not be before `start_date`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbCampaignId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NtbPublisherId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK\n\nReport returned successfully.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "description": "One item per day, in chronological order.",
+                                    "items": {
+                                        "type": "object",
+                                        "description": "Point of the series.",
+                                        "allOf": [
+                                            {
+                                                "type": "object",
+                                                "description": "Day of the point.",
+                                                "properties": {
+                                                    "day": {
+                                                        "type": "string",
+                                                        "format": "date",
+                                                        "description": "Day of the point, in `YYYY-MM-DD` format (UTC). Always filled, even when the day has no snapshot."
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "$ref": "#/components/schemas/NtbMetrics"
+                                            },
+                                            {
+                                                "$ref": "#/components/schemas/NtbAttributedValues"
+                                            }
+                                        ]
+                                    }
+                                },
+                                "example": [
+                                    {
+                                        "day": "2026-11-01",
+                                        "checkpoint_date": "2026-11-01",
+                                        "pivot_start_at": "2026-10-02T00:00:00.000Z",
+                                        "pivot_end_at": "2026-11-01T00:00:00.000Z",
+                                        "new_to_brand_customers": 48,
+                                        "new_to_brand_revenue": 480,
+                                        "new_to_brand_customers_percent": 32,
+                                        "new_to_brand_revenue_percent": 32.65,
+                                        "ntb_brands": [
+                                            {
+                                                "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                                "brand": "Brand A",
+                                                "new_to_brand_customers": 48,
+                                                "new_to_brand_revenue": 480,
+                                                "new_to_brand_customers_percent": 32,
+                                                "new_to_brand_revenue_percent": 32.65
+                                            }
+                                        ],
+                                        "new_to_brand_attributed_customers": 33,
+                                        "new_to_brand_attributed_revenue": 330,
+                                        "new_to_brand_attributed_customers_percent": 42.31,
+                                        "new_to_brand_attributed_revenue_percent": 42.86,
+                                        "ntb_attributed_brands": [
+                                            {
+                                                "brand_id": "537d3d69-0702-4af6-9b8e-47909a43f346",
+                                                "brand": "Brand A",
+                                                "new_to_brand_customers": 33,
+                                                "new_to_brand_revenue": 330,
+                                                "new_to_brand_customers_percent": 42.31,
+                                                "new_to_brand_revenue_percent": 42.86
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "day": "2026-11-02",
+                                        "checkpoint_date": null,
+                                        "pivot_start_at": null,
+                                        "pivot_end_at": null,
+                                        "new_to_brand_customers": null,
+                                        "new_to_brand_revenue": null,
+                                        "new_to_brand_customers_percent": null,
+                                        "new_to_brand_revenue_percent": null,
+                                        "ntb_brands": null,
+                                        "new_to_brand_attributed_customers": null,
+                                        "new_to_brand_attributed_revenue": null,
+                                        "new_to_brand_attributed_customers_percent": null,
+                                        "new_to_brand_attributed_revenue_percent": null,
+                                        "ntb_attributed_brands": null
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request\n\nThe end date is before the start date or the interval has more than 366 days or the campaign does not belong to the publisher."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/NtbUnauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/NtbForbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/NtbUnprocessableEntity"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/NtbTooManyRequests"
+                    }
+                }
+            }
+        },
         "/ad/results/v2": {
             "servers": [
                 {
@@ -6627,6 +7274,443 @@
                         "desc"
                     ],
                     "example": "desc"
+                }
+            },
+            "NtbLookbackMonths": {
+                "name": "lookback_months",
+                "in": "query",
+                "description": "How many months a buyer must have gone without buying the brand to count as new to the brand.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "enum": [
+                        3,
+                        6,
+                        12
+                    ],
+                    "example": 12
+                }
+            },
+            "NtbReferenceDate": {
+                "name": "reference_date",
+                "in": "query",
+                "description": "Date in `YYYY-MM-DD` format (UTC). The response uses the latest snapshot on or before this date; compare the returned `checkpoint_date` with it to check freshness. If omitted, the latest available snapshot is used.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-30"
+                }
+            },
+            "NtbPublisherId": {
+                "name": "publisher_id",
+                "in": "query",
+                "description": "Restricts the result to one publisher. For white-label accounts, the account's publisher is always applied. When sent together with `publisher_ids`, both filters apply, so only the publisher that matches both is returned.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "9c1e2d3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+                }
+            },
+            "NtbCampaignId": {
+                "name": "campaign_id",
+                "in": "query",
+                "description": "Restricts the result to one campaign. When sent together with `campaign_ids`, both filters apply, so only the campaign that matches both is returned.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "0b7f6d4e-2f3a-4c1b-9a8e-5d6c7b8a9f01"
+                }
+            },
+            "NtbPublisherIds": {
+                "name": "publisher_ids",
+                "in": "query",
+                "description": "Restricts the list to these publishers. Comma-separated IDs. An empty value returns `422`. For white-label accounts, a list that does not include the account's publisher returns an empty page.",
+                "required": false,
+                "style": "form",
+                "explode": false,
+                "schema": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Publisher ID."
+                    },
+                    "example": [
+                        "9c1e2d3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+                    ]
+                }
+            },
+            "NtbCampaignIds": {
+                "name": "campaign_ids",
+                "in": "query",
+                "description": "Restricts the list to these campaigns. Comma-separated IDs. An empty value returns `422`.",
+                "required": false,
+                "style": "form",
+                "explode": false,
+                "schema": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Campaign ID."
+                    },
+                    "example": [
+                        "0b7f6d4e-2f3a-4c1b-9a8e-5d6c7b8a9f01"
+                    ]
+                }
+            },
+            "NtbAdIds": {
+                "name": "ad_ids",
+                "in": "query",
+                "description": "Restricts the list to these ads. Comma-separated IDs. An empty value returns `422`.",
+                "required": false,
+                "style": "form",
+                "explode": false,
+                "schema": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Ad ID."
+                    },
+                    "example": [
+                        "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d"
+                    ]
+                }
+            },
+            "NtbQuantity": {
+                "name": "quantity",
+                "in": "query",
+                "description": "Number of rows per page, up to 1000.",
+                "required": false,
+                "schema": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "default": 100,
+                    "example": 100
+                }
+            },
+            "NtbCount": {
+                "name": "count",
+                "in": "query",
+                "description": "If `true`, the rows come in a pagination envelope with `total`, `pages`, and `currentPage`. If `false`, the response is a bare array of rows, without pagination metadata.",
+                "required": false,
+                "schema": {
+                    "type": "boolean",
+                    "default": true,
+                    "example": true
+                }
+            }
+        },
+        "schemas": {
+            "NtbPagination": {
+                "type": "object",
+                "description": "Pagination envelope, returned by default or when `count=true`.",
+                "properties": {
+                    "total": {
+                        "type": "integer",
+                        "description": "Total number of rows."
+                    },
+                    "pages": {
+                        "type": "integer",
+                        "description": "Total number of pages."
+                    },
+                    "currentPage": {
+                        "type": "integer",
+                        "description": "Current page number."
+                    }
+                }
+            },
+            "NtbCampaignRow": {
+                "type": "object",
+                "description": "Report row of one campaign.",
+                "allOf": [
+                    {
+                        "type": "object",
+                        "description": "Row identifiers.",
+                        "properties": {
+                            "campaign_id": {
+                                "type": "string",
+                                "description": "Campaign ID."
+                            }
+                        }
+                    },
+                    {
+                        "$ref": "#/components/schemas/NtbMetrics"
+                    }
+                ]
+            },
+            "NtbPublisherRow": {
+                "type": "object",
+                "description": "Report row of one publisher.",
+                "allOf": [
+                    {
+                        "type": "object",
+                        "description": "Row identifiers.",
+                        "properties": {
+                            "publisher_id": {
+                                "type": "string",
+                                "description": "Publisher ID."
+                            },
+                            "new_to_brand_customers_including_network": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Experimental. New to Brand buyers counting direct and VTEX Ads Network campaigns."
+                            },
+                            "new_to_brand_revenue_including_network": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Experimental. New to Brand revenue counting direct and VTEX Ads Network campaigns. Decimal amount (not cents), in the currency of the purchases, with no currency conversion."
+                            },
+                            "new_to_brand_customers_percent_including_network": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Experimental. Percentage of buyers who are new to the brand, counting direct and VTEX Ads Network campaigns. Value from 0 to 100, with up to 2 decimal places."
+                            },
+                            "new_to_brand_revenue_percent_including_network": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Experimental. Percentage of revenue from buyers new to the brand, counting direct and VTEX Ads Network campaigns. Value from 0 to 100, with up to 2 decimal places."
+                            }
+                        }
+                    },
+                    {
+                        "$ref": "#/components/schemas/NtbMetrics"
+                    }
+                ]
+            },
+            "NtbAdRow": {
+                "type": "object",
+                "description": "Report row of one ad.",
+                "allOf": [
+                    {
+                        "type": "object",
+                        "description": "Row identifiers.",
+                        "properties": {
+                            "campaign_id": {
+                                "type": "string",
+                                "description": "Campaign ID."
+                            },
+                            "ad_id": {
+                                "type": "string",
+                                "description": "Ad ID."
+                            }
+                        }
+                    },
+                    {
+                        "$ref": "#/components/schemas/NtbMetrics"
+                    }
+                ]
+            },
+            "NtbBrand": {
+                "type": "object",
+                "description": "New to Brand values of one brand registered by the advertiser.",
+                "properties": {
+                    "brand_id": {
+                        "type": "string",
+                        "description": "ID of the brand in the advertiser's brand registry. It does not change when the brand is renamed."
+                    },
+                    "brand": {
+                        "type": "string",
+                        "description": "Current brand name."
+                    },
+                    "new_to_brand_customers": {
+                        "type": "number",
+                        "description": "Buyers new to the brand."
+                    },
+                    "new_to_brand_revenue": {
+                        "type": "number",
+                        "description": "Revenue from buyers new to the brand. Decimal amount (not cents), in the currency of the purchases, with no currency conversion."
+                    },
+                    "new_to_brand_customers_percent": {
+                        "type": "number",
+                        "description": "Percentage of the brand's buyers who are new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    },
+                    "new_to_brand_revenue_percent": {
+                        "type": "number",
+                        "description": "Percentage of the brand's revenue from buyers new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    }
+                }
+            },
+            "NtbMetrics": {
+                "type": "object",
+                "description": "New to Brand values, with all registered brands added together, and the window they refer to.",
+                "properties": {
+                    "checkpoint_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true,
+                        "description": "Date of the snapshot used (UTC). `null` when there is no snapshot."
+                    },
+                    "pivot_start_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "Start of the 30-day window measured by the snapshot."
+                    },
+                    "pivot_end_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "End of the 30-day window measured by the snapshot."
+                    },
+                    "new_to_brand_customers": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Buyers new to the brand in the window."
+                    },
+                    "new_to_brand_revenue": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Revenue from buyers new to the brand in the window. Decimal amount (not cents), in the currency of the purchases, with no currency conversion."
+                    },
+                    "new_to_brand_customers_percent": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Percentage of buyers in the window who are new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    },
+                    "new_to_brand_revenue_percent": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Percentage of revenue in the window from buyers new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    },
+                    "ntb_brands": {
+                        "type": "array",
+                        "nullable": true,
+                        "description": "Values by brand. The sum of the list matches the added values. `null` when there is no snapshot.",
+                        "items": {
+                            "$ref": "#/components/schemas/NtbBrand"
+                        }
+                    }
+                }
+            },
+            "NtbAttributedValues": {
+                "type": "object",
+                "description": "New to Brand values counting only purchases attributed to ads. In `GET /report/ntb/advertiser`, it is returned as `null` when `publisher_id` is sent. In `GET /report/ntb/history`, it is included only in the advertiser series (no `campaign_id` or `publisher_id`).",
+                "properties": {
+                    "new_to_brand_attributed_customers": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Buyers new to the brand whose purchase was attributed to an ad."
+                    },
+                    "new_to_brand_attributed_revenue": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Revenue from buyers new to the brand attributed to ads. Decimal amount (not cents), in the currency of the purchases, with no currency conversion."
+                    },
+                    "new_to_brand_attributed_customers_percent": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Percentage of attributed buyers who are new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    },
+                    "new_to_brand_attributed_revenue_percent": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Percentage of attributed revenue from buyers new to the brand. Value from 0 to 100, with up to 2 decimal places."
+                    },
+                    "ntb_attributed_brands": {
+                        "type": "array",
+                        "nullable": true,
+                        "description": "Attributed values by brand.",
+                        "items": {
+                            "$ref": "#/components/schemas/NtbBrand"
+                        }
+                    }
+                }
+            },
+            "NtbAdvertiserResult": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/NtbMetrics"
+                    },
+                    {
+                        "type": "object",
+                        "description": "Window of the attributed set.",
+                        "properties": {
+                            "new_to_brand_attributed_checkpoint_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true,
+                                "description": "Date of the snapshot used by the attributed set. It can be earlier than `checkpoint_date`."
+                            },
+                            "new_to_brand_attributed_pivot_start_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true,
+                                "description": "Start of the 30-day window of the attributed set."
+                            },
+                            "new_to_brand_attributed_pivot_end_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true,
+                                "description": "End of the 30-day window of the attributed set."
+                            }
+                        }
+                    },
+                    {
+                        "$ref": "#/components/schemas/NtbAttributedValues"
+                    }
+                ]
+            }
+        },
+        "responses": {
+            "NtbUnauthorized": {
+                "description": "Unauthorized\n\nMissing or invalid authentication credentials."
+            },
+            "NtbForbidden": {
+                "description": "Forbidden\n\nThe account is not an advertiser account or New to Brand metrics are not enabled for the advertiser.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error_code": {
+                                    "type": "string",
+                                    "description": "Error code."
+                                },
+                                "messages": {
+                                    "type": "array",
+                                    "description": "Error messages.",
+                                    "items": {
+                                        "type": "string",
+                                        "description": "Error message."
+                                    }
+                                }
+                            }
+                        },
+                        "example": {
+                            "error_code": "NTB_NOT_ENABLED",
+                            "messages": [
+                                "NTB metrics are not enabled for this advertiser"
+                            ]
+                        }
+                    }
+                }
+            },
+            "NtbUnprocessableEntity": {
+                "description": "Unprocessable Entity\n\nA query parameter is missing or invalid."
+            },
+            "NtbTooManyRequests": {
+                "description": "Too Many Requests\n\nThis endpoint is limited to 100 requests per minute per account.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error": {
+                                    "type": "string",
+                                    "description": "Rate limit error message."
+                                }
+                            }
+                        },
+                        "example": {
+                            "error": "Rate limit exceeded for this account"
+                        }
+                    }
                 }
             }
         }
