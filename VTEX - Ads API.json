@@ -6617,7 +6617,29 @@
                         }
                     },
                     "400": {
-                        "description": "Bad Request\n\nThe end date is before the start date or the interval has more than 366 days or the campaign does not belong to the publisher."
+                        "description": "Bad Request\n\nThe end date is before the start date or the interval has more than 366 days or the campaign does not belong to the publisher.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "messages": {
+                                            "type": "array",
+                                            "description": "Error messages.",
+                                            "items": {
+                                                "type": "string",
+                                                "description": "Error message."
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "messages": [
+                                        "end_date must not be before start_date"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/NtbUnauthorized"
@@ -8426,7 +8448,41 @@
         },
         "responses": {
             "NtbUnauthorized": {
-                "description": "Unauthorized\n\nMissing or invalid authentication credentials."
+                "description": "Unauthorized\n\nMissing or invalid authentication credentials.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string",
+                                    "description": "Request status. Always `error`."
+                                },
+                                "error": {
+                                    "type": "object",
+                                    "description": "Error details.",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Error name."
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error message."
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "example": {
+                            "status": "error",
+                            "error": {
+                                "name": "InvalidCredentials",
+                                "message": "No credentials sent!"
+                            }
+                        }
+                    }
+                }
             },
             "NtbForbidden": {
                 "description": "Forbidden\n\nThe account is not an advertiser account or New to Brand metrics are not enabled for the advertiser.",
@@ -8459,7 +8515,106 @@
                 }
             },
             "NtbUnprocessableEntity": {
-                "description": "Unprocessable Entity\n\nA query parameter is missing or invalid."
+                "description": "Unprocessable Entity\n\nA query parameter is missing or invalid.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "Error name."
+                                },
+                                "error_id": {
+                                    "type": "string",
+                                    "description": "Random ID of this error occurrence."
+                                },
+                                "error_type": {
+                                    "type": "string",
+                                    "description": "Error type. Always `VALIDATION_ERRORS`."
+                                },
+                                "error_code": {
+                                    "type": "string",
+                                    "description": "Error code. Always `VALIDATION_ERRORS`."
+                                },
+                                "status": {
+                                    "type": "integer",
+                                    "description": "HTTP status code."
+                                },
+                                "validations": {
+                                    "type": "array",
+                                    "description": "Validation failures, one item per invalid parameter.",
+                                    "items": {
+                                        "type": "object",
+                                        "description": "Validation failures of one parameter.",
+                                        "properties": {
+                                            "property": {
+                                                "type": "string",
+                                                "description": "Name of the invalid parameter."
+                                            },
+                                            "errors": {
+                                                "type": "array",
+                                                "description": "Rules the parameter failed.",
+                                                "items": {
+                                                    "type": "object",
+                                                    "description": "Failed rule.",
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "string",
+                                                            "description": "Code of the failed rule, such as `isIn`, `isUUID` or `max`."
+                                                        },
+                                                        "message": {
+                                                            "type": "string",
+                                                            "description": "Error message, in the language of the `Accept-Language` header (`en`, `es` or `pt-BR`; English by default)."
+                                                        },
+                                                        "value": {
+                                                            "description": "Value sent, or `null` when it is missing or empty."
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "invalid_fields": {
+                                    "type": "array",
+                                    "description": "Names of the invalid parameters.",
+                                    "items": {
+                                        "type": "string",
+                                        "description": "Parameter name."
+                                    }
+                                },
+                                "message": {
+                                    "type": "string",
+                                    "description": "General error message, in the language of the `Accept-Language` header."
+                                }
+                            }
+                        },
+                        "example": {
+                            "name": "ValidationError",
+                            "error_id": "k3T9x0Qa",
+                            "error_type": "VALIDATION_ERRORS",
+                            "error_code": "VALIDATION_ERRORS",
+                            "status": 422,
+                            "validations": [
+                                {
+                                    "property": "count",
+                                    "errors": [
+                                        {
+                                            "code": "isBoolean",
+                                            "message": "count must be a boolean",
+                                            "value": "abc"
+                                        }
+                                    ]
+                                }
+                            ],
+                            "invalid_fields": [
+                                "count"
+                            ],
+                            "message": "Validation error"
+                        }
+                    }
+                }
             },
             "NtbTooManyRequests": {
                 "description": "Too Many Requests\n\nThis endpoint is limited to 100 requests per minute per account.",
