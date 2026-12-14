@@ -1,0 +1,1096 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Billing API",
+        "description": "The Billing API lets merchants check and move the credit of their Credit Wallet and follow the cost of the add-ons that consume it. It is useful for merchants with two or more companies in the same economic group who want to automate credit transfers between them, and for finance and billing integrations that monitor credit coverage.\r\n\r\nThe Billing API offers the same transfer feature available in the Admin. To learn how to use it in the Admin, see [Transferring credit between companies in the same economic group](https://help.vtex.com/en/docs/tutorials/transferring-credit-between-companies-in-the-same-economic-group). To follow the integration flows step by step, see [Managing credit with the Billing API](https://developers.vtex.com/docs/guides/managing-credit-with-the-billing-api).\r\n\r\n## Endpoint requirements\r\n\r\nEach endpoint requires a License Manager resource of the **Billing** product, **Credit** category. The **View Credits** and **Transfer Credits** resources are independent: **Transfer Credits** does not include viewing. A user or API key that only has **Transfer Credits** receives a `403` error on the balance, overview, statement and add-on endpoints, so grant both resources when needed.\r\n\r\nEach API key accesses a single company, identified by the authenticated account. To check the balance of several companies, you need one API key per company.\r\n\r\n>❗ Never use API keys in client-side code.\r\n\r\n## Amounts\r\n\r\nEvery field ending in `UsdCents` is an integer number of USD cents: `250050` means USD 2,500.50 and `49950` means USD 499.50. Multiply by 100 when sending and divide by 100 when displaying. The only exception is the estimated cost of the Master Data add-on, which is a decimal in the contract currency and has its own currency field.\r\n\r\n## Index\r\n\r\n### Credit wallet management\r\n\r\n- ``GET`` [Get credit balance](https://developers.vtex.com/docs/api-reference/billing-api#get-/api/billing/credits/current)\r\n- ``GET`` [Get yearly credit overview](https://developers.vtex.com/docs/api-reference/billing-api#get-/api/billing/credits/overview)\r\n- ``GET`` [List monthly credit movements](https://developers.vtex.com/docs/api-reference/billing-api#get-/api/billing/credits/statements/-year-/-month-)\r\n- ``GET`` [List transfer destinations](https://developers.vtex.com/docs/api-reference/billing-api#get-/api/billing/credits/transfer-destinations)\r\n- ``POST`` [Transfer credit to another company](https://developers.vtex.com/docs/api-reference/billing-api#post-/api/billing/credits/transfers)\r\n\r\n### Add-ons cost and consumption\r\n\r\n- ``GET`` [Get add-on usage, cost and coverage](https://developers.vtex.com/docs/api-reference/billing-api#get-/api/billing/credits/add-ons/master-data)\r\n\r\n## Common parameters\r\n\r\n| **Parameter name** | **Description** | **Type** |\r\n| --------------- | ----------------- | ----------------- |\r\n| `{{accountName}}` | Name of the VTEX account. Used as part of the URL. | Server variable. |\r\n| `{{environment}}` | Environment to use. Used as part of the URL. The default value is `vtexcommercestable`. | Server variable. |\r\n| `X-VTEX-API-AppKey` | Unique identifier of the [API key](https://developers.vtex.com/docs/guides/api-authentication-using-api-keys). | Authentication header. Must be used together with `X-VTEX-API-AppToken`. Not necessary when using `VtexIdclientAutCookie`. |\r\n| `X-VTEX-API-AppToken` | Secret token of the [API key](https://developers.vtex.com/docs/guides/api-authentication-using-api-keys). | Authentication header. Must be used together with `X-VTEX-API-AppKey`. Not necessary when using `VtexIdclientAutCookie`. |\r\n| `VtexIdclientAutCookie` | [User token](https://developers.vtex.com/docs/guides/api-authentication-using-user-tokens), valid for 24 hours. | Authentication header. Not necessary when using `X-VTEX-API-AppKey` and `X-VTEX-API-AppToken`. |\r\n",
+        "contact": {},
+        "version": "1.0"
+    },
+    "servers": [
+        {
+            "url": "https://{accountName}.{environment}.com.br",
+            "description": "VTEX server URL.",
+            "variables": {
+                "accountName": {
+                    "description": "Name of the VTEX account. Used as part of the URL.",
+                    "default": "apiexamples"
+                },
+                "environment": {
+                    "description": "Environment to use. Used as part of the URL.",
+                    "enum": [
+                        "vtexcommercestable"
+                    ],
+                    "default": "vtexcommercestable"
+                }
+            }
+        }
+    ],
+    "tags": [
+        {
+            "name": "Credit wallet management",
+            "description": "Check the credit balance and statements, list the destinations and transfer credit between companies of the same economic group."
+        },
+        {
+            "name": "Add-ons cost and consumption",
+            "description": "Check the usage, estimated cost and credit coverage of the add-ons that consume credit. Currently, only the Master Data add-on is available."
+        }
+    ],
+    "paths": {
+        "/api/billing/credits/current": {
+            "get": {
+                "tags": [
+                    "Credit wallet management"
+                ],
+                "summary": "Get credit balance",
+                "description": "Retrieves the credit balance that the company can spend right now. The company is identified by the account of the authenticated user or API key.\r\n\r\nThe balance is `0` if the company has never received credit. This is not an error.\r\n\r\nUse this endpoint whenever you need the live balance. Do not cache its response, since the other endpoints return snapshots of history.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **View Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Current credit balance.",
+                                    "properties": {
+                                        "BalanceUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Credit balance available to spend now, in USD cents. For example, `250050` means USD 2,500.50."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "BalanceUsdCents": 250050
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/credits/overview": {
+            "get": {
+                "tags": [
+                    "Credit wallet management"
+                ],
+                "summary": "Get yearly credit overview",
+                "description": "Retrieves the credit totals of a year and a summary of each month, including how credit accumulated and was used.\r\n\r\nA past year returns all twelve months. The current year returns January through the current month, which is marked with `\"IsCurrent\": true`. A future year returns an empty `MonthlySummaries` list. Months with no activity still appear, with zeros.\r\n\r\nEvery month reconciles with the following formula:\r\n\r\n`Closing = Opening + Accrued - Consumed + TransferredIn - TransferredOut - Expired`\r\n\r\nTo estimate how many months the balance lasts, divide the balance by the average `ConsumedUsdCents` of the months where `IsCurrent` is `false`. Leave the current month out, since it is incomplete and would understate the consumption.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **View Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "description": "Year of the overview, a number from `1` to `9999`.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9999,
+                            "example": 2026
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Credit overview of the year.",
+                                    "properties": {
+                                        "YearToDateInflowUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Everything that entered the wallet in the year, in USD cents."
+                                        },
+                                        "YearToDateOutflowUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Everything that left the wallet in the year, in USD cents. It is a positive number."
+                                        },
+                                        "NetAccrualUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Credit granted in the year, minus grants that were reversed, in USD cents."
+                                        },
+                                        "NetConsumptionUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Credit used on invoices in the year, net of cancellations, in USD cents."
+                                        },
+                                        "MonthlySummaries": {
+                                            "type": "array",
+                                            "description": "One summary per month of the year.",
+                                            "items": {
+                                                "type": "object",
+                                                "description": "Credit summary of one month.",
+                                                "properties": {
+                                                    "Year": {
+                                                        "type": "integer",
+                                                        "description": "Year of the month."
+                                                    },
+                                                    "Month": {
+                                                        "type": "integer",
+                                                        "description": "Month number, from `1` to `12`."
+                                                    },
+                                                    "IsCurrent": {
+                                                        "type": "boolean",
+                                                        "description": "Indicates whether this is the current month, which is incomplete and still changing."
+                                                    },
+                                                    "OpeningBalanceUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Balance on the first day of the month, in USD cents."
+                                                    },
+                                                    "AccruedUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Credit granted in the month, net of reversals, in USD cents."
+                                                    },
+                                                    "ConsumedUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Credit spent in the month, net of cancellations, in USD cents. It is a positive number that represents the amount that left the wallet."
+                                                    },
+                                                    "TransferredInUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Credit received from another company in the month, in USD cents."
+                                                    },
+                                                    "TransferredOutUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Credit sent to another company in the month, in USD cents. It is a positive number that represents the amount that left the wallet."
+                                                    },
+                                                    "ExpiredUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Credit that reached its validity date and was removed in the month, in USD cents. It is a positive number that represents the amount that left the wallet."
+                                                    },
+                                                    "ClosingBalanceUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Balance on the last day of the month, in USD cents."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "YearToDateInflowUsdCents": 500000,
+                                    "YearToDateOutflowUsdCents": 249950,
+                                    "NetAccrualUsdCents": 500000,
+                                    "NetConsumptionUsdCents": 150000,
+                                    "MonthlySummaries": [
+                                        {
+                                            "Year": 2026,
+                                            "Month": 10,
+                                            "IsCurrent": false,
+                                            "OpeningBalanceUsdCents": 0,
+                                            "AccruedUsdCents": 500000,
+                                            "ConsumedUsdCents": 100000,
+                                            "TransferredInUsdCents": 0,
+                                            "TransferredOutUsdCents": 50000,
+                                            "ExpiredUsdCents": 0,
+                                            "ClosingBalanceUsdCents": 350000
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 11,
+                                            "IsCurrent": true,
+                                            "OpeningBalanceUsdCents": 350000,
+                                            "AccruedUsdCents": 0,
+                                            "ConsumedUsdCents": 50000,
+                                            "TransferredInUsdCents": 0,
+                                            "TransferredOutUsdCents": 49950,
+                                            "ExpiredUsdCents": 0,
+                                            "ClosingBalanceUsdCents": 250050
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the `year` query parameter is missing or is not a number between `1` and `9999`."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "A valid 'year' query parameter (1-9999) is required."
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/credits/statements/{year}/{month}": {
+            "get": {
+                "tags": [
+                    "Credit wallet management"
+                ],
+                "summary": "List monthly credit movements",
+                "description": "Lists every credit movement of one month, in the order they happened. Periods follow the UTC calendar, so the November 2026 statement covers November 1 to December 1, UTC.\r\n\r\n`AmountUsdCents` is signed: a negative value left the wallet and a positive value entered it. `PostBalanceUsdCents` is the balance immediately after each line, which makes the statement easy to audit.\r\n\r\nA month with no activity returns `\"Movements\": []` and the opening balance carried over. This is a valid response, not an error. The closing balance of the month is the `PostBalanceUsdCents` of the last movement, or `OpeningBalanceUsdCents` when the list is empty.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **View Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "name": "year",
+                        "in": "path",
+                        "description": "Year of the statement, a number from `1` to `9999`.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9999,
+                            "example": 2026
+                        }
+                    },
+                    {
+                        "name": "month",
+                        "in": "path",
+                        "description": "Month of the statement, a number from `1` to `12`.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 12,
+                            "example": 11
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Credit statement of the month.",
+                                    "properties": {
+                                        "OpeningBalanceUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Balance on the first day of the month, in USD cents."
+                                        },
+                                        "Movements": {
+                                            "type": "array",
+                                            "description": "Credit movements of the month, in the order they happened.",
+                                            "items": {
+                                                "type": "object",
+                                                "description": "Credit movement.",
+                                                "properties": {
+                                                    "Id": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Unique identifier of the movement. For transfers, it is the same value as the `TransferId` returned when the transfer is created."
+                                                    },
+                                                    "OccurredAt": {
+                                                        "type": "string",
+                                                        "description": "Date and time when the movement occurred, in ISO 8601 format.",
+                                                        "format": "date-time"
+                                                    },
+                                                    "AmountUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Signed amount of the movement, in USD cents. A negative value left the wallet and a positive value entered it."
+                                                    },
+                                                    "Kind": {
+                                                        "type": "string",
+                                                        "description": "What happened. Possible values: `Accrual` (credit was granted, typically after an invoice was paid), `AccrualReversal` (a previous grant was undone), `Consumption` (credit paid part of an invoice), `ConsumptionReversal` (credit returned because an invoice was canceled), `Expiration` (credit passed its validity date), `TransferIn` (credit arrived from another company) and `TransferOut` (credit was sent to another company).",
+                                                        "enum": [
+                                                            "Accrual",
+                                                            "AccrualReversal",
+                                                            "Consumption",
+                                                            "ConsumptionReversal",
+                                                            "Expiration",
+                                                            "TransferIn",
+                                                            "TransferOut"
+                                                        ]
+                                                    },
+                                                    "Source": {
+                                                        "type": "string",
+                                                        "description": "What caused the movement. Possible values: `InvoicePaid`, `InvoiceConsumption`, `InvoiceCanceled`, `Manual`, `CompanyExpiration` and `Transfer`.",
+                                                        "enum": [
+                                                            "InvoicePaid",
+                                                            "InvoiceConsumption",
+                                                            "InvoiceCanceled",
+                                                            "Manual",
+                                                            "CompanyExpiration",
+                                                            "Transfer"
+                                                        ]
+                                                    },
+                                                    "InvoiceId": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Unique identifier of the invoice behind the movement. It is `null` when the movement is not related to an invoice.",
+                                                        "nullable": true
+                                                    },
+                                                    "ContractName": {
+                                                        "type": "string",
+                                                        "description": "Name of the contract on the invoice. It is `null` when the movement is not related to an invoice.",
+                                                        "nullable": true
+                                                    },
+                                                    "InvoicePeriodYear": {
+                                                        "type": "integer",
+                                                        "description": "Year that the invoice refers to. It is `null` when the movement is not related to an invoice.",
+                                                        "nullable": true
+                                                    },
+                                                    "InvoicePeriodMonth": {
+                                                        "type": "integer",
+                                                        "description": "Month that the invoice refers to. It is `null` when the movement is not related to an invoice.",
+                                                        "nullable": true
+                                                    },
+                                                    "PostBalanceUsdCents": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "description": "Balance immediately after this movement, in USD cents."
+                                                    },
+                                                    "ActorUserId": {
+                                                        "type": "string",
+                                                        "description": "User who sent or received the transfer. It is only present on transfers."
+                                                    },
+                                                    "CounterpartyCompanyId": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Unique identifier of the other company in a transfer. It is `null` for other kinds of movement.",
+                                                        "nullable": true
+                                                    },
+                                                    "CounterpartyCompanyName": {
+                                                        "type": "string",
+                                                        "description": "Name of the other company in a transfer. It is `null` for other kinds of movement.",
+                                                        "nullable": true
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "OpeningBalanceUsdCents": 350000,
+                                    "Movements": [
+                                        {
+                                            "Id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                                            "OccurredAt": "2026-11-03T14:22:11.301+00:00",
+                                            "AmountUsdCents": -50000,
+                                            "Kind": "Consumption",
+                                            "Source": "InvoiceConsumption",
+                                            "InvoiceId": "9c1f2ab4-0001-4a11-9f10-0a1b2c3d4e5f",
+                                            "ContractName": "Acme - Enterprise 2026",
+                                            "InvoicePeriodYear": 2026,
+                                            "InvoicePeriodMonth": 10,
+                                            "PostBalanceUsdCents": 300000,
+                                            "CounterpartyCompanyId": null,
+                                            "CounterpartyCompanyName": null
+                                        },
+                                        {
+                                            "Id": "7b0c1d2e-3f4a-4b5c-8d6e-9f0a1b2c3d4e",
+                                            "OccurredAt": "2026-11-12T09:05:44.117+00:00",
+                                            "AmountUsdCents": -49950,
+                                            "Kind": "TransferOut",
+                                            "Source": "Transfer",
+                                            "InvoiceId": null,
+                                            "ContractName": null,
+                                            "InvoicePeriodYear": null,
+                                            "InvoicePeriodMonth": null,
+                                            "PostBalanceUsdCents": 250050,
+                                            "ActorUserId": "ana.merchant@acme.com",
+                                            "CounterpartyCompanyId": "22222222-2222-2222-2222-222222222222",
+                                            "CounterpartyCompanyName": "Acme Chile"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the `year` is outside the range from `1` to `9999` or the `month` is outside the range from `1` to `12`."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "A valid statement year (1-9999) and month (1-12) are required."
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/credits/transfer-destinations": {
+            "get": {
+                "tags": [
+                    "Credit wallet management"
+                ],
+                "summary": "List transfer destinations",
+                "description": "Lists the companies of the same economic group that can receive credit from the company right now. The company that sends the credit is the one of the authenticated user or API key.\r\n\r\nCompanies that cannot receive credit are already excluded from the list: the company itself, terminated companies and companies whose credit validity has expired. This means any company in the `Companies` list is accepted by the [Transfer credit to another company](https://developers.vtex.com/docs/api-reference/billing-api#post-/api/billing/credits/transfers) endpoint.\r\n\r\nIf the company does not belong to an economic group, `Companies` is empty and transfers are not available.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **Transfer Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Companies involved in credit transfers.",
+                                    "properties": {
+                                        "SourceCompany": {
+                                            "type": "object",
+                                            "description": "Company that sends the credit, identified by the authenticated account.",
+                                            "properties": {
+                                                "CompanyId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "description": "Unique identifier of the company, in UUID format with dashes."
+                                                },
+                                                "Name": {
+                                                    "type": "string",
+                                                    "description": "Name of the company."
+                                                },
+                                                "Accounts": {
+                                                    "type": "array",
+                                                    "description": "Names of the VTEX accounts that belong to the company.",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "description": "Name of a VTEX account."
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "Companies": {
+                                            "type": "array",
+                                            "description": "Companies of the economic group that can receive credit from the source company.",
+                                            "items": {
+                                                "type": "object",
+                                                "description": "Company that can receive credit.",
+                                                "properties": {
+                                                    "CompanyId": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "description": "Unique identifier of the company, in UUID format with dashes."
+                                                    },
+                                                    "Name": {
+                                                        "type": "string",
+                                                        "description": "Name of the company."
+                                                    },
+                                                    "Accounts": {
+                                                        "type": "array",
+                                                        "description": "Names of the VTEX accounts that belong to the company.",
+                                                        "items": {
+                                                            "type": "string",
+                                                            "description": "Name of a VTEX account."
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "SourceCompany": {
+                                        "CompanyId": "11111111-1111-1111-1111-111111111111",
+                                        "Name": "Acme Brasil",
+                                        "Accounts": [
+                                            "acmebr"
+                                        ]
+                                    },
+                                    "Companies": [
+                                        {
+                                            "CompanyId": "22222222-2222-2222-2222-222222222222",
+                                            "Name": "Acme Chile",
+                                            "Accounts": [
+                                                "acmecl",
+                                                "acmecl-outlet"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the authenticated account is not linked to a company."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Company not found."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/credits/transfers": {
+            "post": {
+                "tags": [
+                    "Credit wallet management"
+                ],
+                "summary": "Transfer credit to another company",
+                "description": "Sends credit from the company of the authenticated user or API key to another company of the same economic group. The source company cannot be chosen in the request.\r\n\r\nThe credit moves immediately and in full: either both companies' balances change, or neither does. There is no pending state to poll.\r\n\r\n## Retrying safely\r\n\r\nThe `IdempotencyKey` protects against transferring twice:\r\n\r\n- If you send the same key, amount and destination, the original transfer is returned with the same `TransferId` and no credit moves again. This makes retries safe after a timeout or a dropped connection.\r\n- If you send the same key with a different amount or destination, the request returns a `409` error. Never reuse a key for a different transfer.\r\n\r\nIf you are unsure whether a transfer went through, resend the identical request with the identical key. Do not generate a new key to try again, since that would move the credit a second time.\r\n\r\n## Rules\r\n\r\n- Transfers only work within the same economic group.\r\n- If the credit validity of the company has expired, it can neither send nor receive credit.\r\n- A terminated company cannot receive credit, but can still send its remaining balance.\r\n- Received credit follows the validity date of the destination company.\r\n- There is no limit per transfer and no approval step.\r\n- Transfers cannot be undone through the API. If the credit went to the wrong company, send it back with a new transfer from that company.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **Transfer Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "description": "Credit transfer information.",
+                                "required": [
+                                    "DestinationCompanyId",
+                                    "AmountUsdCents",
+                                    "IdempotencyKey"
+                                ],
+                                "properties": {
+                                    "DestinationCompanyId": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "Unique identifier of the company that receives the credit, in UUID format with dashes. Use a `CompanyId` returned by the List transfer destinations endpoint.",
+                                        "example": "22222222-2222-2222-2222-222222222222"
+                                    },
+                                    "AmountUsdCents": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "minimum": 1,
+                                        "description": "Amount to transfer, as a whole number of USD cents greater than zero. For example, send `49950` for USD 499.50, not `499.50` and not `\"49950\"`.",
+                                        "example": 49950
+                                    },
+                                    "IdempotencyKey": {
+                                        "type": "string",
+                                        "description": "Unique string of up to 255 characters that identifies this transfer. Generate a new one for each transfer and keep it for retries.",
+                                        "maxLength": 255,
+                                        "example": "acmebr-2026-11-24-q4-rebalance-001"
+                                    },
+                                    "Note": {
+                                        "type": "string",
+                                        "description": "Free text of up to 512 characters, recorded on the statements of both companies.",
+                                        "maxLength": 512,
+                                        "example": "Q4 rebalance towards the Chile storefront"
+                                    }
+                                }
+                            },
+                            "example": {
+                                "DestinationCompanyId": "22222222-2222-2222-2222-222222222222",
+                                "AmountUsdCents": 49950,
+                                "IdempotencyKey": "acmebr-2026-11-24-q4-rebalance-001",
+                                "Note": "Q4 rebalance towards the Chile storefront"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Completed credit transfer.",
+                                    "properties": {
+                                        "TransferId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "Unique identifier of the transfer. It also appears as the movement `Id` on the statement."
+                                        },
+                                        "SourceCompanyId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "Unique identifier of the company that sent the credit."
+                                        },
+                                        "DestinationCompanyId": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "description": "Unique identifier of the company that received the credit."
+                                        },
+                                        "AmountUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Amount transferred, in USD cents."
+                                        },
+                                        "SourceBalanceUsdCents": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "description": "Balance of the source company after the transfer, in USD cents."
+                                        },
+                                        "ActorUserId": {
+                                            "type": "string",
+                                            "description": "User who requested the transfer."
+                                        },
+                                        "Status": {
+                                            "type": "string",
+                                            "description": "Status of the transfer. It is always `Completed`.",
+                                            "enum": [
+                                                "Completed"
+                                            ]
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "TransferId": "7b0c1d2e-3f4a-4b5c-8d6e-9f0a1b2c3d4e",
+                                    "SourceCompanyId": "11111111-1111-1111-1111-111111111111",
+                                    "DestinationCompanyId": "22222222-2222-2222-2222-222222222222",
+                                    "AmountUsdCents": 49950,
+                                    "SourceBalanceUsdCents": 250050,
+                                    "ActorUserId": "ana.merchant@acme.com",
+                                    "Status": "Completed"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message naming the invalid field. It happens when a field is missing, the amount is not a positive whole number of cents, the destination id is not a valid UUID, the key is too long, or the destination is the company itself."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "A positive 'AmountUsdCents' is required."
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the authenticated account is not linked to a company."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Company not found."
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining the conflict. It happens when the `IdempotencyKey` was reused with a different amount or destination, or when another movement changed the wallet at the same moment. For a reused key, send a new key. For a wallet conflict, retry with the same key, since nothing was transferred."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "The idempotency key was already used with a different amount or destination."
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the transfer cannot be completed. The same message covers a destination that does not exist, is outside the economic group, is terminated or has expired credit validity, so the endpoint cannot be used to check whether a company exists. It is also returned when the credit validity of the source company expired, when it never received credit or when its balance is too low."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "The transfer cannot be completed."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/billing/credits/add-ons/master-data": {
+            "get": {
+                "tags": [
+                    "Add-ons cost and consumption"
+                ],
+                "summary": "Get add-on usage, cost and coverage",
+                "description": "Retrieves the usage, the estimated monthly cost and the credit coverage of the Master Data add-on, which is currently the only add-on that consumes credit.\r\n\r\n`CoverageMonths` shows for how many months the credit balance covers the estimated cost. The estimated cost stays in the contract currency, and the coverage already accounts for the currency conversion against the USD credit balance, so it can be displayed directly. `CoverageMonths` is `null` when there is no balance or no estimated cost.\r\n\r\nIf the company has no Master Data credit add-on, the endpoint returns a `404` error. For most accounts, this is the expected answer.\r\n\r\n## Permissions\r\n\r\nAny user or [API key](https://developers.vtex.com/docs/guides/authentication-overview#api-keys) must have the appropriate [License Manager resource](https://help.vtex.com/en/tutorial/license-manager-resources--3q6ztrC8YynQf6rdc6euk3) to be able to successfully run this request. Otherwise, they will receive a status code `403` error. This is the applicable resource for this endpoint:\r\n\r\n| **Product** | **Category** | **Resource** |\r\n| --------------- | ----------------- | ----------------- |\r\n| Billing | Credit | **View Credits** |\r\n\r\nTo use this endpoint, add the resource above to a [role](https://help.vtex.com/en/tutorial/roles--7HKK5Uau2H6wxE1rH5oRbc) associated with the user or API key. The **View Credits** and **Transfer Credits** resources are independent, so grant both if the same user or API key needs to view and transfer credit.\r\n\r\nTo learn more about machine authentication at VTEX, see [Authentication overview](https://developers.vtex.com/docs/guides/authentication-overview#machine-authentication).\r\n\r\n>❗ To prevent integrations from having excessive permissions, consider the [best practices for managing API keys](https://help.vtex.com/en/tutorial/best-practices-api-keys--7b6nD1VMHa49aI5brlOvJm) when assigning License Manager roles to integrations.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Content-Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Accept"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Master Data add-on usage, cost and coverage.",
+                                    "properties": {
+                                        "ActiveTierIndex": {
+                                            "type": "integer",
+                                            "description": "Pricing tier that the current document volume falls into, starting at `1`. The tier limits are not returned."
+                                        },
+                                        "EstimatedMonthlyCostAmount": {
+                                            "type": "number",
+                                            "description": "Estimated charge for the current month at the current volume, in the currency informed in `EstimatedMonthlyCostCurrency`. It is a decimal value, not in USD cents."
+                                        },
+                                        "EstimatedMonthlyCostCurrency": {
+                                            "type": "string",
+                                            "description": "Currency of the estimated cost, in ISO 4217 format. It is the contract currency, not necessarily USD."
+                                        },
+                                        "CoverageMonths": {
+                                            "type": "number",
+                                            "nullable": true,
+                                            "description": "Number of months that the credit balance covers at the estimated cost, already converted to USD. It is `null` when there is no balance or no estimated cost."
+                                        },
+                                        "DocumentCountUpdatedAt": {
+                                            "type": "string",
+                                            "description": "Date and time when the document count of the current month was last measured, in ISO 8601 format.",
+                                            "format": "date-time"
+                                        },
+                                        "MonthlyDocumentCounts": {
+                                            "type": "array",
+                                            "description": "Document volume of the last six months, oldest first. The last item is the current month.",
+                                            "items": {
+                                                "type": "object",
+                                                "description": "Document volume of one month.",
+                                                "properties": {
+                                                    "Year": {
+                                                        "type": "integer",
+                                                        "description": "Year of the month."
+                                                    },
+                                                    "Month": {
+                                                        "type": "integer",
+                                                        "description": "Month number, from `1` to `12`."
+                                                    },
+                                                    "DocumentCount": {
+                                                        "type": "integer",
+                                                        "description": "Number of Master Data documents in the month."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "ActiveTierIndex": 2,
+                                    "EstimatedMonthlyCostAmount": 149.9,
+                                    "EstimatedMonthlyCostCurrency": "BRL",
+                                    "CoverageMonths": 8.35,
+                                    "DocumentCountUpdatedAt": "2026-11-24T02:10:00+00:00",
+                                    "MonthlyDocumentCounts": [
+                                        {
+                                            "Year": 2026,
+                                            "Month": 6,
+                                            "DocumentCount": 181200
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 7,
+                                            "DocumentCount": 190440
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 8,
+                                            "DocumentCount": 201980
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 9,
+                                            "DocumentCount": 215300
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 10,
+                                            "DocumentCount": 228750
+                                        },
+                                        {
+                                            "Year": 2026,
+                                            "Month": 11,
+                                            "DocumentCount": 240110
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the user or API key does not have the required License Manager resource."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Forbidden."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "description": "Error response.",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "description": "Message explaining that the company has no Master Data credit add-on."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "error": "Add-on not found."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "appKey": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "X-VTEX-API-AppKey",
+                "description": "Unique identifier of the [API key](https://developers.vtex.com/docs/guides/api-authentication-using-api-keys)."
+            },
+            "appToken": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "X-VTEX-API-AppToken",
+                "description": "Secret token of the [API key](https://developers.vtex.com/docs/guides/api-authentication-using-api-keys)."
+            },
+            "VtexIdclientAutCookie": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "VtexIdclientAutCookie",
+                "description": "[User token](https://developers.vtex.com/docs/guides/api-authentication-using-user-tokens), valid for 24 hours."
+            }
+        },
+        "parameters": {
+            "Content-Type": {
+                "name": "Content-Type",
+                "in": "header",
+                "description": "Type of the content being sent.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "application/json"
+                }
+            },
+            "Accept": {
+                "name": "Accept",
+                "in": "header",
+                "description": "HTTP Client Negotiation _Accept_ Header. Indicates the types of responses the client can understand.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                    "type": "string",
+                    "example": "application/json"
+                }
+            }
+        }
+    },
+    "security": [
+        {
+            "appKey": [],
+            "appToken": []
+        },
+        {
+            "VtexIdclientAutCookie": []
+        }
+    ]
+}
